@@ -21,6 +21,14 @@
     return "blocked";
   }
 
+  function searchHomeUrl(origin) {
+    return new URL("/", origin).href;
+  }
+
+  function shouldEnforceVideoLock(phase, allowed) {
+    return phase === "study" && !allowed;
+  }
+
   function formatMinutes(seconds) {
     const total = Math.max(0, Math.ceil(seconds / 60));
     return String(total);
@@ -30,7 +38,14 @@
     return Array.from(items).slice(0, limit || 20);
   }
 
-  const api = { phaseFromTimes, routeYoutubeUrl, formatMinutes, limitItems };
+  const api = {
+    phaseFromTimes,
+    routeYoutubeUrl,
+    searchHomeUrl,
+    shouldEnforceVideoLock,
+    formatMinutes,
+    limitItems
+  };
   if (typeof module !== "undefined") module.exports = api;
   root.LockInLib = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

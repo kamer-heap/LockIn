@@ -47,3 +47,8 @@
 - [ ] The full 5-minute demo script completes with the local server and Chrome extension loaded.
 - [ ] LangSmith traces and BEFORE/AFTER results are visible when tracing and a key are configured.
 
+## Real YouTube regressions
+- [ ] From Shorts, Subscriptions, and You pages, Back to search shows only LockIn's search box; a typed query is checked before results display.
+- [ ] An approved study video continues playing after the verdict arrives and is not paused again by the enforcement timer.
+- [ ] Searching "funny memes compilation" is blocked even if the AI or an old cached verdict says study.
+

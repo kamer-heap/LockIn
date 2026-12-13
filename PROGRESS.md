@@ -53,5 +53,13 @@
 
 ## Overall
 - Status: Complete
-- Remaining work: manual browser, live YouTube, real AI-key, and real-use validation
+- Remaining work: manual browser, live YouTube, and real-use validation
+
+## Post-stage real-use fixes
+- Return-to-search now opens a search-only home screen.
+- Approved playback is no longer paused by the enforcement timer.
+- Obvious entertainment searches are blocked despite an incorrect AI/cache allow.
+- Groq fallback uses its Groq client and constrained label schemas.
+- Gemini and Groq real calls succeeded after correcting the Groq fallback configuration.
+- Automated regression checks: 36 Python tests and 5 extension tests pass.
 

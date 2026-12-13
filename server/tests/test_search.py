@@ -70,3 +70,47 @@ def test_suggestion_fallback(monkeypatch):
 
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
     assert suggest_search("SQL joins", ["Database"]) == "SQL joins lecture"
+
+
+def test_obvious_entertainment_search_stays_blocked_if_ai_says_study(monkeypatch):
+    calls = {"count": 0}
+
+    def wrongly_allow_search(kind, *args):
+        calls["count"] += 1
+        return {"study": 1.0}
+
+    monkeypatch_judge = Judge(gemini=wrongly_allow_search, groq=wrongly_allow_search)
+    monkeypatch.setattr(main_module, "judge", monkeypatch_judge)
+    assert start_session().status_code == 200
+    response = client.post(
+        "/check/search",
+        headers=headers,
+        json={"query": "funny memes compilation"},
+    )
+    assert response.status_code == 200
+    assert response.json()["allow"] is False
+    assert calls["count"] == 0
+
+
+def test_obvious_entertainment_search_overrides_stale_allowed_cache():
+    import hashlib
+    import json
+
+    from app.judge.graph import judge_version
+
+    assert start_session().status_code == 200
+    query = "funny memes compilation"
+    key = hashlib.sha1(query.lower().encode("utf-8")).hexdigest()[:16]
+    with db.connect() as connection:
+        connection.execute(
+            "INSERT INTO verdicts(key, kind, title, channel, probs, source, version, created_at) "
+            "VALUES (?, 'search', ?, '', ?, 'gemini', ?, 1)",
+            (key, query, json.dumps({"study": 1.0}), judge_version(["Database"])),
+        )
+    response = client.post(
+        "/check/search",
+        headers=headers,
+        json={"query": query},
+    )
+    assert response.status_code == 200
+    assert response.json()["allow"] is False

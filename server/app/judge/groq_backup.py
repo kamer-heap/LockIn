@@ -1,4 +1,5 @@
 import os
+from typing import Literal
 
 from langchain.agents import create_agent
 from langchain.agents.middleware import (
@@ -12,8 +13,21 @@ from pydantic import BaseModel
 from app.judge.prompts import SEARCH_INSTRUCTIONS, SEARCH_CRITERIA, VIDEO_CRITERIA, video_instructions
 
 
-class GroqChoice(BaseModel):
-    label: str
+def _fallback_middleware(api_key: str) -> ModelFallbackMiddleware:
+    fallback = ChatGroq(
+        model="openai/gpt-oss-120b",
+        api_key=api_key,
+        timeout=10.0,
+    )
+    return ModelFallbackMiddleware(fallback)
+
+
+class GroqVideoChoice(BaseModel):
+    label: Literal["clear", "partial", "study_with_me", "not_study"]
+
+
+class GroqSearchChoice(BaseModel):
+    label: Literal["study", "study_with_me", "not_study"]
 
 
 class GroqSearchSuggestion(BaseModel):
@@ -43,7 +57,7 @@ def classify_batch_with_groq(items: list[dict], courses: list[str]) -> list[dict
             ),
             middleware=[
                 ModelRetryMiddleware(max_retries=1),
-                ModelFallbackMiddleware("openai/gpt-oss-120b"),
+                _fallback_middleware(api_key),
                 ModelCallLimitMiddleware(thread_limit=1),
             ],
             response_format=GroqBatchLabels,
@@ -89,7 +103,7 @@ def suggest_search(goal: str, courses: list[str]) -> str:
             ),
             middleware=[
                 ModelRetryMiddleware(max_retries=1),
-                ModelFallbackMiddleware("openai/gpt-oss-120b"),
+                _fallback_middleware(api_key),
                 ModelCallLimitMiddleware(thread_limit=1),
             ],
             response_format=GroqSearchSuggestion,
@@ -132,6 +146,7 @@ def classify_with_groq(
         instructions = SEARCH_INSTRUCTIONS
         data = {"search_words": title, "goal": goal, "courses": courses}
         criteria = SEARCH_CRITERIA
+        response_model = GroqSearchChoice
     else:
         instructions = video_instructions(courses)
         data = {
@@ -142,23 +157,33 @@ def classify_with_groq(
             "courses": courses,
         }
         criteria = VIDEO_CRITERIA
+        response_model = GroqVideoChoice
+
+    label_guide = "\n".join(
+        f"{label}: {description}" for label, description in criteria.items()
+    )
+    system_prompt = (
+        instructions
+        + "\nChoose exactly one of these labels and return it in the label field:\n"
+        + label_guide
+    )
 
     agent = create_agent(
         model,
         tools=None,
-        system_prompt=instructions,
+        system_prompt=system_prompt,
         middleware=[
             ModelRetryMiddleware(max_retries=1),
-            ModelFallbackMiddleware("openai/gpt-oss-120b"),
+            _fallback_middleware(api_key),
             ModelCallLimitMiddleware(thread_limit=1),
         ],
-        response_format=GroqChoice,
+        response_format=response_model,
     )
     response = agent.invoke({
         "messages": [{"role": "human", "content": str(data)}],
     })
     structured = response.get("structured_response")
-    if not isinstance(structured, GroqChoice):
+    if not isinstance(structured, (GroqVideoChoice, GroqSearchChoice)):
         raise RuntimeError("Groq returned no structured response")
     label = structured.label
     if label not in criteria:

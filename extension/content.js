@@ -3,6 +3,10 @@
   let state = null;
   let cover = null;
   let breakBanner = null;
+  let searchHome = null;
+  let videoAllowed = false;
+  let routeGeneration = 0;
+  const priorMutedState = new WeakMap();
 
   function updateBreakBanner() {
     if (!state || state.phase !== "break") {
@@ -33,7 +37,7 @@
     button.textContent = "Back to search";
     button.type = "button";
     button.addEventListener("click", () => {
-      location.href = "https://www.youtube.com/results?search_query=";
+      location.href = LockInLib.searchHomeUrl(location.origin);
     });
     panel.append(heading, reason, button);
     cover.appendChild(panel);
@@ -43,6 +47,38 @@
   function clearCover() {
     if (cover) cover.remove();
     cover = null;
+  }
+
+  function clearSearchHome() {
+    if (searchHome) searchHome.remove();
+    searchHome = null;
+  }
+
+  function showSearchHome() {
+    clearCover();
+    if (searchHome) return;
+    searchHome = document.createElement("main");
+    searchHome.id = "lockin-home-screen";
+    const form = document.createElement("form");
+    const input = document.createElement("input");
+    input.type = "search";
+    input.name = "search_query";
+    input.placeholder = "Search YouTube";
+    input.setAttribute("aria-label", "Search YouTube");
+    input.required = true;
+    const button = document.createElement("button");
+    button.type = "submit";
+    button.textContent = "Search";
+    form.append(input, button);
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const query = input.value.trim();
+      if (!query) return;
+      location.href = "https://www.youtube.com/results?search_query=" + encodeURIComponent(query);
+    });
+    searchHome.appendChild(form);
+    (document.documentElement || document.body).appendChild(searchHome);
+    input.focus();
   }
 
   let resultObserver = null;
@@ -125,10 +161,24 @@
     }
   }
 
-  function pauseAndMute() {
+  function enforceVideoLock() {
     document.querySelectorAll("video").forEach((video) => {
+      if (!priorMutedState.has(video)) priorMutedState.set(video, video.muted);
       video.muted = true;
       try { video.pause(); } catch (_) {}
+    });
+  }
+
+  function releaseVideoLock(resumePlayback) {
+    document.querySelectorAll("video").forEach((video) => {
+      if (priorMutedState.has(video)) {
+        video.muted = priorMutedState.get(video);
+        priorMutedState.delete(video);
+      }
+      if (resumePlayback) {
+        const playback = video.play();
+        if (playback && typeof playback.catch === "function") playback.catch(() => {});
+      }
     });
   }
 
@@ -141,11 +191,16 @@
   }
 
   async function routePage() {
-    pauseAndMute();
+    const generation = ++routeGeneration;
+    const pageUrl = location.href;
+    videoAllowed = false;
+    enforceVideoLock();
     const current = await refreshState();
+    if (generation !== routeGeneration || pageUrl !== location.href) return;
     if (!current) {
+      clearSearchHome();
       makeCover("Not for study time", "Start the LockIn server");
-      pauseAndMute();
+      enforceVideoLock();
       return;
     }
     state = current;
@@ -155,30 +210,44 @@
 
     if (!active) {
       clearCover();
+      clearSearchHome();
+      videoAllowed = true;
+      releaseVideoLock(true);
       return;
     }
     if (state.phase === "break") {
       clearCover();
+      clearSearchHome();
       updateBreakBanner();
+      videoAllowed = true;
+      releaseVideoLock(true);
       return;
     }
     updateBreakBanner();
 
+    if (route === "home") {
+      showSearchHome();
+      videoAllowed = true;
+      releaseVideoLock(false);
+      return;
+    }
+    clearSearchHome();
+
     if (route === "blocked") {
       makeCover("Not for study time", "This YouTube page is blocked during study time.");
-      pauseAndMute();
+      enforceVideoLock();
       return;
     }
     if (route === "shorts") {
       makeCover("Not for study time", "Shorts are blocked until approved searches are available.");
-      pauseAndMute();
+      enforceVideoLock();
       return;
     }
     if (route === "results") {
       const query = new URL(location.href).searchParams.get("search_query") || "";
       if (!query) {
         makeCover("Not for study time", "Enter a study search.");
-        pauseAndMute();
+        enforceVideoLock();
         return;
       }
       const searchAnswer = await new Promise((resolve) => {
@@ -187,11 +256,12 @@
           query
         }, (response) => resolve(response && response.ok ? response.result : null));
       });
+      if (generation !== routeGeneration || pageUrl !== location.href) return;
       if (!searchAnswer || !searchAnswer.allow) {
         makeSearchBlock(searchAnswer && searchAnswer.suggestion
           ? searchAnswer.suggestion
           : "study lecture");
-        pauseAndMute();
+        enforceVideoLock();
         return;
       }
       document.documentElement.classList.add("lockin-study");
@@ -214,15 +284,22 @@
           is_short: false
         }, (response) => resolve(response && response.ok ? response.result : null));
       });
+      if (generation !== routeGeneration || pageUrl !== location.href) return;
       if (!videoAnswer || !videoAnswer.allow) {
         makeCover("Not for study time", videoAnswer && videoAnswer.message
           ? videoAnswer.message
           : "Could not check");
-        pauseAndMute();
+        enforceVideoLock();
         return;
       }
     }
     clearCover();
+    videoAllowed = route === "watch";
+    if (videoAllowed) {
+      releaseVideoLock(true);
+    } else {
+      enforceVideoLock();
+    }
   }
 
   document.addEventListener("yt-navigate-start", () => routePage());
@@ -258,6 +335,10 @@
       routePage();
     }
   }, 500);
-  setInterval(pauseAndMute, 500);
+  setInterval(() => {
+    if (LockInLib.shouldEnforceVideoLock(state && state.phase, videoAllowed)) {
+      enforceVideoLock();
+    }
+  }, 500);
   routePage();
 })();

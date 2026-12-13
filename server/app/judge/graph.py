@@ -13,7 +13,7 @@ from app.db import SERVER_DIR, connect
 from app.judge.guard import guard_text
 from app.judge.gemini import SafetyBlock, classify_with_gemini
 from app.judge.groq_backup import classify_with_groq
-from app.judge.rules import keyword_label
+from app.judge.rules import has_fun_word, keyword_label
 
 
 class JudgeState(TypedDict, total=False):
@@ -118,6 +118,15 @@ class Judge:
                 "probs": {},
                 "source": "override",
                 "message": "Allowed by your mistake review.",
+            }
+
+        if kind == "search" and has_fun_word(title):
+            return {
+                "allow": False,
+                "label": "not_study",
+                "probs": {"not_study": 1.0},
+                "source": "search_guard",
+                "message": "Not for study time.",
             }
 
         with connect() as connection:

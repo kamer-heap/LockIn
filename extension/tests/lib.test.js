@@ -17,6 +17,18 @@ test("YouTube route safety", () => {
   assert.equal(lib.routeYoutubeUrl("https://www.youtube.com/channel/UCu"), "blocked");
 });
 
+test("blocked-page return goes to home, not an empty results query", () => {
+  const target = lib.searchHomeUrl("https://www.youtube.com");
+  assert.equal(target, "https://www.youtube.com/");
+  assert.equal(lib.routeYoutubeUrl(target), "home");
+});
+
+test("video lock is released after approval", () => {
+  assert.equal(lib.shouldEnforceVideoLock("study", false), true);
+  assert.equal(lib.shouldEnforceVideoLock("study", true), false);
+  assert.equal(lib.shouldEnforceVideoLock("break", false), false);
+});
+
 test("batch result list is limited to 20", () => {
   const items = Array.from({length: 25}, (_, index) => index);
   assert.equal(lib.limitItems(items, 20).length, 20);
