@@ -16,6 +16,51 @@ class GroqChoice(BaseModel):
     label: str
 
 
+class GroqSearchSuggestion(BaseModel):
+    search: str
+
+
+def suggest_search(goal: str, courses: list[str]) -> str:
+    api_key = os.getenv("GROQ_API_KEY", "").strip()
+    if not api_key:
+        return f"{goal} lecture"
+    try:
+        model = ChatGroq(
+            model="openai/gpt-oss-20b",
+            api_key=api_key,
+            timeout=10.0,
+        )
+        agent = create_agent(
+            model,
+            tools=None,
+            system_prompt=(
+                "Write one YouTube search of at most 8 words for the student's goal "
+                "and courses. Return only the search words."
+            ),
+            middleware=[
+                ModelRetryMiddleware(max_retries=1),
+                ModelFallbackMiddleware("openai/gpt-oss-120b"),
+                ModelCallLimitMiddleware(thread_limit=1),
+            ],
+            response_format=GroqSearchSuggestion,
+        )
+        response = agent.invoke({
+            "messages": [{
+                "role": "human",
+                "content": str({"goal": goal, "courses": courses}),
+            }],
+        })
+        structured = response.get("structured_response")
+        if not isinstance(structured, GroqSearchSuggestion):
+            return f"{goal} lecture"
+        words = " ".join(structured.search.strip().split())
+        if not words:
+            return f"{goal} lecture"
+        return " ".join(words.split()[:8])[:200]
+    except Exception:
+        return f"{goal} lecture"
+
+
 def classify_with_groq(
     kind: str,
     title: str,

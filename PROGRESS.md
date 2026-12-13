@@ -15,3 +15,8 @@
 - Automated tests: `pytest -q` - 14 passed; `node --test extension/tests/lib.test.js` - 2 passed
 - Manual checks: Video, song, study-with-me, and multilingual lecture checks listed in MANUAL_TESTS.md
 
+## Stage 3 - Search check
+- Status: Complete
+- Automated tests: `pytest -q` - 17 passed; `node --test extension/tests/lib.test.js` - 2 passed
+- Manual checks: Funny cricket search block listed in MANUAL_TESTS.md
+

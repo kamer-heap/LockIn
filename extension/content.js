@@ -29,6 +29,21 @@
     cover = null;
   }
 
+  function makeSearchBlock(suggestion) {
+    makeCover("Not for study time", "Try: " + suggestion);
+    if (cover) {
+      const button = cover.querySelector("button");
+      if (button) {
+        button.textContent = "Try suggested search";
+        button.onclick = () => {
+          location.href =
+            "https://www.youtube.com/results?search_query=" +
+            encodeURIComponent(suggestion);
+        };
+      }
+    }
+  }
+
   function pauseAndMute() {
     document.querySelectorAll("video").forEach((video) => {
       video.muted = true;
@@ -75,6 +90,27 @@
       makeCover("Not for study time", "Shorts are blocked until approved searches are available.");
       pauseAndMute();
       return;
+    }
+    if (route === "results") {
+      const query = new URL(location.href).searchParams.get("search_query") || "";
+      if (!query) {
+        makeCover("Not for study time", "Enter a study search.");
+        pauseAndMute();
+        return;
+      }
+      const searchAnswer = await new Promise((resolve) => {
+        chrome.runtime.sendMessage({
+          type: "lockin_check_search",
+          query
+        }, (response) => resolve(response && response.ok ? response.result : null));
+      });
+      if (!searchAnswer || !searchAnswer.allow) {
+        makeSearchBlock(searchAnswer && searchAnswer.suggestion
+          ? searchAnswer.suggestion
+          : "study lecture");
+        pauseAndMute();
+        return;
+      }
     }
     if (route === "watch" || route === "live") {
       const videoId = route === "watch"

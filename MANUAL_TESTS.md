@@ -18,3 +18,6 @@
 - [ ] A study-with-me video is allowed.
 - [ ] A representative Urdu or Roman Urdu lecture is allowed or blocked consistently with the judge and manual label.
 
+## Stage 3
+- [ ] Searching for "funny cricket" shows the LockIn block screen with one study suggestion.
+

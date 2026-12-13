@@ -64,3 +64,15 @@ class VideoCheckRequest(BaseModel):
             raise ValueError("invalid YouTube video id")
         return value
 
+
+class SearchCheckRequest(BaseModel):
+    query: str = Field(min_length=1, max_length=200)
+
+    @field_validator("query")
+    @classmethod
+    def query_must_not_be_blank(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("query is required")
+        return value
+

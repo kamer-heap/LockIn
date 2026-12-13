@@ -13,6 +13,9 @@ from app.models import VideoCheckRequest
 from app.judge.graph import Judge
 from app.sessions import phase_from_times
 import httpx
+import hashlib
+from app.models import SearchCheckRequest
+from app.judge.groq_backup import suggest_search
 
 
 app = FastAPI(title="LockIn", docs_url=None, redoc_url=None)
@@ -244,4 +247,61 @@ async def check_video(payload: VideoCheckRequest):
                 (int(time.time()), session["id"], payload.video_id, title),
             )
     return result
+
+
+@app.post("/check/search")
+async def check_search(payload: SearchCheckRequest):
+    session = active_session()
+    if session is None:
+        raise HTTPException(status_code=409, detail="No active study session")
+    phase = phase_from_times(
+        session["start_at"],
+        session["end_at"],
+        session["study_min"],
+        session["break_min"],
+        int(time.time()),
+    )
+    if phase != "study":
+        raise HTTPException(status_code=409, detail="No active study session")
+
+    courses = get_setting("courses", [])
+    key = hashlib.sha1(payload.query.lower().encode("utf-8")).hexdigest()[:16]
+    result = judge.classify(
+        kind="search",
+        key=key,
+        title=payload.query,
+        channel="",
+        description="",
+        goal=session["goal"],
+        courses=courses,
+        level=1,
+        session_id=session["id"],
+    )
+    if result["allow"]:
+        return {
+            "allow": True,
+            "label": result["label"],
+            "suggestion": "",
+            "message": "Allowed.",
+        }
+
+    suggestion = suggest_search(session["goal"], courses)
+    with connect() as connection:
+        existing = connection.execute(
+            "SELECT 1 FROM events "
+            "WHERE session_id = ? AND type = 'blocked_search' AND key = ?",
+            (session["id"], key),
+        ).fetchone()
+        if existing is None:
+            connection.execute(
+                "INSERT INTO events(at, session_id, type, key, title, level) "
+                "VALUES (?, ?, 'blocked_search', ?, ?, 1)",
+                (int(time.time()), session["id"], key, payload.query),
+            )
+    return {
+        "allow": False,
+        "label": result["label"],
+        "suggestion": suggestion,
+        "message": "Not for study time.",
+    }
 

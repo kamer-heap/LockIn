@@ -62,6 +62,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           description: message.description || null
         })
       })});
+    } else if (message.type === "lockin_check_search") {
+      sendResponse({ok: true, result: await serverRequest("/check/search", {
+        method: "POST",
+        body: JSON.stringify({query: message.query})
+      })});
     } else {
       sendResponse({ok: false, error: "Unknown request"});
     }
