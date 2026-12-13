@@ -1,0 +1,100 @@
+(() => {
+  let lastUrl = "";
+  let state = null;
+  let cover = null;
+
+  function makeCover(title, detail) {
+    if (cover) cover.remove();
+    cover = document.createElement("div");
+    cover.id = "lockin-cover";
+    const panel = document.createElement("div");
+    panel.className = "lockin-panel";
+    const heading = document.createElement("h1");
+    heading.textContent = title;
+    const reason = document.createElement("p");
+    reason.textContent = detail;
+    const button = document.createElement("button");
+    button.textContent = "Back to search";
+    button.type = "button";
+    button.addEventListener("click", () => {
+      location.href = "https://www.youtube.com/results?search_query=";
+    });
+    panel.append(heading, reason, button);
+    cover.appendChild(panel);
+    (document.documentElement || document.body).appendChild(cover);
+  }
+
+  function clearCover() {
+    if (cover) cover.remove();
+    cover = null;
+  }
+
+  function pauseAndMute() {
+    document.querySelectorAll("video").forEach((video) => {
+      video.muted = true;
+      try { video.pause(); } catch (_) {}
+    });
+  }
+
+  async function refreshState() {
+    return new Promise((resolve) => {
+      chrome.runtime.sendMessage({type: "lockin_state"}, (response) => {
+        resolve(response && response.ok ? response.state : null);
+      });
+    });
+  }
+
+  async function routePage() {
+    pauseAndMute();
+    const current = await refreshState();
+    if (!current) {
+      makeCover("Not for study time", "Start the LockIn server");
+      pauseAndMute();
+      return;
+    }
+    state = current;
+    const session = state.session;
+    const route = LockInLib.routeYoutubeUrl(location.href);
+    const active = session && state.phase !== "ended";
+
+    if (!active) {
+      clearCover();
+      return;
+    }
+    if (state.phase === "break") {
+      clearCover();
+      return;
+    }
+
+    if (route === "blocked") {
+      makeCover("Not for study time", "This YouTube page is blocked during study time.");
+      pauseAndMute();
+      return;
+    }
+    if (route === "shorts") {
+      makeCover("Not for study time", "Shorts are blocked until approved searches are available.");
+      pauseAndMute();
+      return;
+    }
+    clearCover();
+  }
+
+  document.addEventListener("yt-navigate-start", () => routePage());
+  document.addEventListener("yt-navigate-finish", () => routePage());
+  document.addEventListener("keydown", (event) => {
+    if (!state || state.phase !== "study") return;
+    if ((event.shiftKey && (event.key.toLowerCase() === "n" || event.key.toLowerCase() === "p")) ||
+        event.key.toLowerCase() === "i") {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }, true);
+  setInterval(() => {
+    if (location.href !== lastUrl) {
+      lastUrl = location.href;
+      routePage();
+    }
+  }, 500);
+  setInterval(pauseAndMute, 500);
+  routePage();
+})();

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>LockIn</title>
+  <link rel="stylesheet" href="ui.css">
+</head>
+<body>
+  <main class="popup">
+    <h1>LockIn</h1>
+    <section id="start-view">
+      <label>Goal <input id="goal" maxlength="200" required></label>
+      <label>Minutes <input id="minutes" type="number" min="15" max="240" value="60"></label>
+      <fieldset>
+        <legend>Mode</legend>
+        <label><input type="radio" name="mode" value="daily" checked> Daily</label>
+        <label><input type="radio" name="mode" value="exam"> Exam</label>
+      </fieldset>
+      <label>Study minutes <input id="study-min" type="number" min="0" max="240" value="50"></label>
+      <label>Break minutes <input id="break-min" type="number" min="0" max="240" value="10"></label>
+      <div id="end-confirm" hidden>
+        <p id="confirm-text"></p>
+        <button id="confirm-start" type="button">Confirm start</button>
+      </div>
+      <button id="start-button" type="button">Start</button>
+    </section>
+    <section id="running-view" hidden>
+      <h2 id="running-title"></h2>
+      <p id="running-goal"></p>
+      <p id="running-time"></p>
+      <p id="running-level"></p>
+      <button id="end-button" type="button">End session</button>
+    </section>
+    <p id="message" role="status"></p>
+    <nav>
+      <button id="setup-button" type="button">Setup</button>
+      <button id="report-button" type="button">Report</button>
+      <span>Measure: <strong id="measure-label">off</strong></span>
+    </nav>
+  </main>
+  <script src="lib.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

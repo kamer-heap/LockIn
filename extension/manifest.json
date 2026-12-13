@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "LockIn",
+  "description": "A local study lock for YouTube.",
+  "version": "1.0.0",
+  "permissions": ["storage", "alarms", "idle", "tabs"],
+  "host_permissions": [
+    "https://www.youtube.com/*",
+    "https://youtube.com/*",
+    "https://m.youtube.com/*",
+    "http://127.0.0.1:8000/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "LockIn",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.youtube.com/*", "https://youtube.com/*", "https://m.youtube.com/*"],
+      "js": ["selectors.js", "lib.js", "content.js"],
+      "css": ["hide.css"],
+      "run_at": "document_start"
+    }
+  ]
+}
+

@@ -1,12 +1,19 @@
+import json
 import os
+import time
 
-from fastapi import FastAPI, Header, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from app.config import LOCKIN_TOKEN
+from app.db import init_db, connect
+from app.models import EndSessionRequest, SessionMode, SettingsRequest, StartSessionRequest
+from app.sessions import active_session, get_setting, session_state
 
 
 app = FastAPI(title="LockIn", docs_url=None, redoc_url=None)
+
+init_db()
 
 
 @app.middleware("http")
@@ -24,5 +31,116 @@ async def health():
         "gemini_key": bool(os.getenv("GEMINI_API_KEY", "").strip()),
         "groq_key": bool(os.getenv("GROQ_API_KEY", "").strip()),
         "langsmith_key": bool(os.getenv("LANGSMITH_API_KEY", "").strip()),
+    }
+
+
+@app.get("/state")
+async def state():
+    return session_state()
+
+
+@app.post("/session/start")
+async def start_session(payload: StartSessionRequest):
+    if not get_setting("consent", False):
+        raise HTTPException(status_code=422, detail="Consent to the data note is required")
+    if active_session() is not None:
+        raise HTTPException(status_code=409, detail="A session is already active")
+
+    dev_mode = os.getenv("LOCKIN_DEV", "0") == "1"
+    if not dev_mode and not 15 <= payload.minutes <= 240:
+        raise HTTPException(status_code=422, detail="Minutes must be from 15 to 240")
+    if dev_mode and not 1 <= payload.minutes <= 240:
+        raise HTTPException(status_code=422, detail="Minutes must be from 1 to 240")
+
+    study_min = payload.study_min
+    break_min = payload.break_min
+    if break_min == 0:
+        study_min = payload.minutes
+    elif study_min == 0:
+        raise HTTPException(status_code=422, detail="study_min is required when break_min is set")
+    if break_min > 0 and study_min + break_min > payload.minutes:
+        raise HTTPException(status_code=422, detail="Break plan exceeds session length")
+
+    now = int(time.time())
+    end_at = now + payload.minutes * 60
+    with connect() as connection:
+        cursor = connection.execute(
+            """
+            INSERT INTO sessions(goal, mode, start_at, end_at, study_min, break_min)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (payload.goal, payload.mode.value, now, end_at, study_min, break_min),
+        )
+        session_id = cursor.lastrowid
+    return {
+        "session": {
+            "id": session_id,
+            "goal": payload.goal,
+            "mode": payload.mode.value,
+            "start_at": now,
+            "end_at": end_at,
+            "study_min": study_min,
+            "break_min": break_min,
+        }
+    }
+
+
+@app.post("/session/end")
+async def end_session(payload: EndSessionRequest):
+    session = active_session()
+    if session is None:
+        raise HTTPException(status_code=404, detail="No active session")
+    if session["mode"] == SessionMode.exam.value:
+        now = int(time.time())
+        if now < session["end_at"]:
+            raise HTTPException(status_code=403, detail="Exam Mode cannot end early")
+
+    now = int(time.time())
+    with connect() as connection:
+        connection.execute(
+            "UPDATE sessions SET ended_at = ?, end_reason = ? WHERE id = ?",
+            (now, payload.reason, session["id"]),
+        )
+        connection.execute("DELETE FROM approved WHERE session_id = ?", (session["id"],))
+    return {"saved": True}
+
+
+@app.put("/settings")
+async def put_settings(payload: SettingsRequest):
+    if active_session() is not None:
+        raise HTTPException(status_code=403, detail="Settings cannot change during a session")
+    import re
+
+    courses = [course.strip() for course in payload.courses]
+    if any(not course or len(course) > 100 for course in courses):
+        raise HTTPException(status_code=422, detail="Invalid course")
+    for exam in payload.exams:
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", exam.date):
+            raise HTTPException(status_code=422, detail="Invalid exam date")
+        if not exam.subject.strip():
+            raise HTTPException(status_code=422, detail="Exam subject is required")
+
+    values = {
+        "courses": courses,
+        "exams": [exam.model_dump() for exam in payload.exams],
+        "measure_mode": payload.measure_mode,
+        "consent": payload.consent,
+    }
+    with connect() as connection:
+        connection.executemany(
+            "INSERT INTO settings(key, value) VALUES (?, ?) "
+            "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            [(key, json.dumps(value)) for key, value in values.items()],
+        )
+    return {"saved": True}
+
+
+@app.get("/settings")
+async def get_settings():
+    return {
+        "courses": get_setting("courses", []),
+        "exams": get_setting("exams", []),
+        "measure_mode": get_setting("measure_mode", False),
+        "consent": get_setting("consent", False),
     }
 

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>LockIn Setup</title>
+  <link rel="stylesheet" href="ui.css">
+</head>
+<body>
+  <main class="setup">
+    <h1>Setup</h1>
+    <label>Server token <input id="token" type="password" autocomplete="off"></label>
+    <label>Courses <textarea id="courses" placeholder="Database Systems"></textarea></label>
+    <p><strong>Data note:</strong> Title, channel, short description, search words, goal, and course names are sent to Google, Groq, and, if tracing is on, LangSmith. Free tiers may use data to improve their products.</p>
+    <label><input id="consent" type="checkbox"> I agree</label>
+    <div>
+      <button id="save" type="button">Save</button>
+      <button id="test" type="button">Test server</button>
+    </div>
+    <p id="message" role="status"></p>
+  </main>
+  <script src="setup.js"></script>
+</body>
+</html>
