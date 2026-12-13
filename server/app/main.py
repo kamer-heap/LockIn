@@ -51,7 +51,9 @@ async def health():
 
 @app.get("/state")
 async def state():
-    return session_state()
+    data = session_state()
+    data["dev_mode"] = os.getenv("LOCKIN_DEV", "0") == "1"
+    return data
 
 @app.post("/session/start")
 async def start_session(payload: StartSessionRequest):
@@ -532,6 +534,14 @@ async def get_report():
         day = datetime.datetime.fromtimestamp(row["at"], datetime.timezone.utc).date().isoformat()
         by_day[day] = by_day.get(day, 0) + 0.5
 
+    daily_state = {}
+    for row in usage_rows:
+        day = datetime.datetime.fromtimestamp(row["at"], datetime.timezone.utc).date().isoformat()
+        entry = daily_state.setdefault(day, {"day": day, "measure": 0.0, "session": 0.0, "break": 0.0})
+        entry[row["state"]] += 0.5
+    before_days = len({d for d, e in daily_state.items() if e["measure"] > 0})
+    after_days = len({d for d, e in daily_state.items() if e["session"] > 0})
+
     session_reports = [
         {
             "id": row["id"],
@@ -563,7 +573,11 @@ async def get_report():
         "most_tempting_hour": most_tempting_hour,
         "sessions": session_reports,
         "early_ends": early_ends,
+        "daily": sorted(daily_state.values(), key=lambda entry: entry["day"]),
         "before_after": {
+            "before_minutes_per_day": round(measure_minutes / before_days, 1) if before_days else None,
+            "after_minutes_per_day": round(session_minutes / after_days, 1) if after_days else None,
+            "before_off_study_per_day": round(off_study_minutes / before_days, 1) if before_days else None,
             "before_days": len({datetime.datetime.fromtimestamp(row["at"], datetime.timezone.utc).date().isoformat() for row in measure_rows}),
             "after_days": len({datetime.datetime.fromtimestamp(row["at"], datetime.timezone.utc).date().isoformat() for row in session_rows}),
         },

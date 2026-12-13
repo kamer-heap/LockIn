@@ -11,7 +11,7 @@
     <header class="brand"><svg viewBox="0 0 64 58" aria-hidden="true"><rect x="2" y="16" width="60" height="40" rx="12" fill="#FF0000"/><path d="M26 27l16 9-16 9z" fill="#fff"/><path d="M10 12l22-9 22 9-22 9z" fill="#fff"/><path d="M18 17v7c0 3 6 5 14 5s14-2 14-5v-7l-14 6z" fill="#dfe6f0"/></svg><span>YouTube <b>Study</b></span></header>
     <section id="start-view">
       <label>Your Study Goal <input id="goal" maxlength="200" required placeholder="e.g. Prepare for database quiz..."></label>
-      <label>Study Duration (Minutes) <input id="minutes" type="number" min="15" max="240" value="60"></label>
+      <label>Session Length (Minutes) <input id="minutes" type="number" min="15" max="240" value="60"></label>
       <fieldset>
         <legend>Mode</legend>
         <div class="modes">
@@ -20,12 +20,14 @@
         </div>
       </fieldset>
       <div class="row">
-        <label>Study Minutes <input id="study-min" type="number" min="0" max="240" value="50"></label>
-        <label>Break Minutes <input id="break-min" type="number" min="0" max="240" value="10"></label>
+        <label>Study Block (Minutes) <input id="study-min" type="number" min="0" max="240" value="50"></label>
+        <label>Break Block (Minutes) <input id="break-min" type="number" min="0" max="240" value="10"></label>
       </div>
+      <p class="hint">Breaks repeat inside the session. Study block + break block must fit in the session length. Set break to 0 for no breaks.</p>
       <div id="end-confirm" hidden>
         <p id="confirm-text"></p>
         <button id="confirm-start" type="button">Confirm start</button>
+        <button id="confirm-back" type="button" class="ghost">Edit</button>
       </div>
       <button id="start-button" type="button">Start</button>
     </section>
@@ -38,8 +40,9 @@
       <button id="end-button" type="button">End session</button>
     </section>
     <section id="end-flow" hidden>
-      <div class="ring"><span id="count">30</span><small>sec</small></div>
+      <div class="ring"><span id="count">2:30</span><small>left</small></div>
       <p>Why are you ending early?</p>
+      <p class="hint">You can close this window. The timer keeps running.</p>
       <select id="end-reason" disabled aria-label="Reason for ending early">
         <option>Emergency</option><option>Finished early</option><option>Tired</option><option>Other</option>
       </select>
@@ -49,7 +52,7 @@
     <nav>
       <button id="setup-button" type="button" class="ghost">Setup</button>
       <button id="report-button" type="button" class="ghost">Report</button>
-      <span>Measure: <strong id="measure-label">off</strong></span>
+      <span title="Measure mode records your YouTube use (without blocking) when no session is running. Turn it on in Setup.">Measure mode: <strong id="measure-label">off</strong></span>
     </nav>
   </main>
   <script src="lib.js"></script>

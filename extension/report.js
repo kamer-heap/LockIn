@@ -20,6 +20,43 @@
     parent.appendChild(card);
   }
 
+  function bar(parent, label, value, top, kind) {
+    const row = el("div", "compare-row");
+    const track = el("div", "bar-track");
+    const fill = el("div", "bar-fill " + kind);
+    fill.style.width = Math.max(2, (value / top) * 100) + "%";
+    track.appendChild(fill);
+    row.append(el("span", "", label), track, el("strong", "", value + " min/day"));
+    parent.appendChild(row);
+  }
+
+  function drawDaily(parent, days) {
+    if (!days.length) return;
+    const recent = days.slice(-14);
+    const top = Math.max(1, ...recent.map((d) => d.measure + d.session + d.break));
+    parent.appendChild(el("h3", "", "YouTube minutes per day"));
+    const chart = el("div", "chart");
+    recent.forEach((d) => {
+      const col = el("div", "col");
+      col.title = d.day + ": Measure " + d.measure + ", Study session " + d.session + ", Break " + d.break + " min";
+      const stack = el("div", "stack");
+      [["measure", d.measure], ["session", d.session], ["break", d.break]].forEach(([kind, value]) => {
+        if (!value) return;
+        const seg = el("div", "seg " + kind);
+        seg.style.height = (value / top) * 100 + "%";
+        stack.appendChild(seg);
+      });
+      col.append(stack, el("small", "", d.day.slice(5)));
+      chart.appendChild(col);
+    });
+    parent.appendChild(chart);
+    const legend = el("p", "legend");
+    legend.append(el("span", "dot measure"), document.createTextNode(" Measure (before)  "),
+      el("span", "dot session"), document.createTextNode(" Study session (after)  "),
+      el("span", "dot break"), document.createTextNode(" Break"));
+    parent.appendChild(legend);
+  }
+
   Promise.all([
     send({type: "lockin_report"}),
     send({type: "lockin_review"}),
@@ -47,8 +84,18 @@
       }
     }
     addText(beforeAfter, "h2", "Before / After");
-    addText(beforeAfter, "p", "Before days: " + report.before_after.before_days);
-    addText(beforeAfter, "p", "After days: " + report.before_after.after_days);
+    const ba = report.before_after;
+    if (ba.before_minutes_per_day === null || ba.after_minutes_per_day === null) {
+      addText(beforeAfter, "p", "Not enough data yet. Turn on Measure mode for a few days (Before), then start study sessions (After).");
+    } else {
+      const top = Math.max(ba.before_minutes_per_day, ba.after_minutes_per_day, 1);
+      bar(beforeAfter, "Before (Measure mode, " + ba.before_days + " days)", ba.before_minutes_per_day, top, "before");
+      bar(beforeAfter, "After (study sessions, " + ba.after_days + " days)", ba.after_minutes_per_day, top, "after");
+      if (ba.before_off_study_per_day !== null) {
+        addText(beforeAfter, "p", "Before: about " + ba.before_off_study_per_day + " min/day of that was off-study. After: blocked videos and searches stay out of your sessions.");
+      }
+    }
+    drawDaily(beforeAfter, report.daily || []);
 
     addText(sessions, "h2", "Sessions");
     if (!report.sessions.length) {
