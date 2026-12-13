@@ -25,3 +25,8 @@
 - Automated tests: `pytest -q` - 20 passed; `node --test extension/tests/lib.test.js` - 3 passed
 - Manual checks: Approved-only result visibility and late-item filtering listed in MANUAL_TESTS.md
 
+## Stage 5 - Approved Shorts
+- Status: Complete
+- Automated tests: `pytest -q` - 23 passed; `node --test extension/tests/lib.test.js` - 3 passed
+- Manual checks: Approved Short redirect and swipe blocking listed in MANUAL_TESTS.md
+

@@ -64,6 +64,12 @@ def session_state(now: int | None = None) -> dict:
                 "measure_mode": get_measure_mode(),
             }
         session = dict(ended)
+        with connect() as connection:
+            if int(ended["end_at"]) <= now:
+                connection.execute(
+                    "DELETE FROM approved WHERE session_id = ?",
+                    (ended["id"],),
+                )
         return {
             "session": session,
             "phase": "ended",

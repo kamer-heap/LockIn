@@ -25,3 +25,8 @@
 - [ ] Only study results remain visible after an approved search.
 - [ ] Scrolling or loading later results adds no unapproved items.
 
+## Stage 5
+- [ ] An approved Short opens on `/watch?v=ID`.
+- [ ] An unapproved Short and direct `/shorts/ID` page stay blocked.
+- [ ] Wheel, touch, and arrow navigation cannot swipe to another Short.
+

@@ -175,6 +175,26 @@ async def check_video(payload: VideoCheckRequest):
     if phase != "study":
         raise HTTPException(status_code=409, detail="No active study session")
 
+    with connect() as connection:
+        approved = connection.execute(
+            "SELECT 1 FROM approved WHERE session_id = ? AND video_id = ?",
+            (session["id"], payload.video_id),
+        ).fetchone()
+    if approved:
+        return {
+            "allow": True,
+            "label": "study_with_me",
+            "message": "Approved Short.",
+            "redirect_url": f"/watch?v={payload.video_id}",
+        }
+    if payload.is_short:
+        return {
+            "allow": False,
+            "label": "not_study",
+            "message": "Shorts are not approved.",
+            "redirect_url": None,
+        }
+
     title = ""
     channel = ""
     try:
@@ -245,6 +265,20 @@ async def check_video(payload: VideoCheckRequest):
             session_id=session["id"],
         )
         result["redirect_url"] = None
+
+    if not payload.is_short:
+        with connect() as connection:
+            approved = connection.execute(
+                "SELECT 1 FROM approved WHERE session_id = ? AND video_id = ?",
+                (session["id"], payload.video_id),
+            ).fetchone()
+        if approved:
+            result = {
+                "allow": True,
+                "label": "study_with_me",
+                "message": "Approved Short.",
+                "redirect_url": f"/watch?v={payload.video_id}",
+            }
 
     if not result["allow"]:
         with connect() as connection:
@@ -371,7 +405,33 @@ async def check_batch(payload: BatchCheckRequest):
     output = []
     for index, item in enumerate(payload.items):
         if item.is_short:
-            output.append({"video_id": item.video_id, "allow": False})
+            allow = False
+            if gemini_available and not ("safety_block" in locals() and safety_block):
+                result = judge.classify(
+                    kind="video",
+                    key=item.video_id,
+                    title=item.title,
+                    channel=item.channel,
+                    description="",
+                    goal=session["goal"],
+                    courses=courses,
+                    level=1,
+                    session_id=session["id"],
+                )
+                allow = result["allow"]
+            elif not gemini_available and batch_probs:
+                probabilities = batch_probs[index]
+                allow, _ = __import__("app.judge.graph", fromlist=["apply_allow_rule"]).apply_allow_rule(
+                    "video", 1, probabilities
+                )
+            if allow:
+                with connect() as connection:
+                    connection.execute(
+                        "INSERT OR IGNORE INTO approved(session_id, video_id, is_short) "
+                        "VALUES (?, ?, 1)",
+                        (session["id"], item.video_id),
+                    )
+            output.append({"video_id": item.video_id, "allow": allow})
             continue
         if not gemini_available:
             if batch_probs:

@@ -216,7 +216,24 @@
       event.preventDefault();
       event.stopPropagation();
     }
+    if (LockInLib.routeYoutubeUrl(location.href) === "shorts" &&
+        ["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight"].includes(event.key)) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
   }, true);
+  document.addEventListener("wheel", (event) => {
+    if (state && state.phase === "study" &&
+        LockInLib.routeYoutubeUrl(location.href) === "shorts") {
+      event.preventDefault();
+    }
+  }, {passive: false, capture: true});
+  document.addEventListener("touchmove", (event) => {
+    if (state && state.phase === "study" &&
+        LockInLib.routeYoutubeUrl(location.href) === "shorts") {
+      event.preventDefault();
+    }
+  }, {passive: false, capture: true});
   setInterval(() => {
     if (location.href !== lastUrl) {
       lastUrl = location.href;
