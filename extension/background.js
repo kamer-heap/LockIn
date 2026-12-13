@@ -53,6 +53,15 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         method: "POST",
         body: JSON.stringify({reason: message.reason})
       })});
+    } else if (message.type === "lockin_check_video") {
+      sendResponse({ok: true, result: await serverRequest("/check/video", {
+        method: "POST",
+        body: JSON.stringify({
+          video_id: message.video_id,
+          is_short: !!message.is_short,
+          description: message.description || null
+        })
+      })});
     } else {
       sendResponse({ok: false, error: "Unknown request"});
     }

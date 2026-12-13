@@ -76,6 +76,30 @@
       pauseAndMute();
       return;
     }
+    if (route === "watch" || route === "live") {
+      const videoId = route === "watch"
+        ? new URL(location.href).searchParams.get("v")
+        : null;
+      if (!videoId) {
+        makeCover("Not for study time", "This video could not be checked.");
+        pauseAndMute();
+        return;
+      }
+      const videoAnswer = await new Promise((resolve) => {
+        chrome.runtime.sendMessage({
+          type: "lockin_check_video",
+          video_id: videoId,
+          is_short: false
+        }, (response) => resolve(response && response.ok ? response.result : null));
+      });
+      if (!videoAnswer || !videoAnswer.allow) {
+        makeCover("Not for study time", videoAnswer && videoAnswer.message
+          ? videoAnswer.message
+          : "Could not check");
+        pauseAndMute();
+        return;
+      }
+    }
     clearCover();
   }
 

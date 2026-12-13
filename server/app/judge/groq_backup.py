@@ -1,0 +1,71 @@
+import os
+
+from langchain.agents import create_agent
+from langchain.agents.middleware import (
+    ModelCallLimitMiddleware,
+    ModelFallbackMiddleware,
+    ModelRetryMiddleware,
+)
+from langchain_groq import ChatGroq
+from pydantic import BaseModel
+
+from app.judge.prompts import SEARCH_INSTRUCTIONS, SEARCH_CRITERIA, VIDEO_CRITERIA, video_instructions
+
+
+class GroqChoice(BaseModel):
+    label: str
+
+
+def classify_with_groq(
+    kind: str,
+    title: str,
+    channel: str,
+    description: str,
+    courses: list[str],
+    goal: str = "",
+) -> dict:
+    api_key = os.getenv("GROQ_API_KEY", "").strip()
+    if not api_key:
+        raise RuntimeError("Groq key is missing")
+
+    model = ChatGroq(
+        model="openai/gpt-oss-20b",
+        api_key=api_key,
+        timeout=10.0,
+    )
+    if kind == "search":
+        instructions = SEARCH_INSTRUCTIONS
+        data = {"search_words": title, "goal": goal, "courses": courses}
+        criteria = SEARCH_CRITERIA
+    else:
+        instructions = video_instructions(courses)
+        data = {
+            "title": title,
+            "channel": channel,
+            "description": description,
+            "goal": goal,
+            "courses": courses,
+        }
+        criteria = VIDEO_CRITERIA
+
+    agent = create_agent(
+        model,
+        tools=None,
+        system_prompt=instructions,
+        middleware=[
+            ModelRetryMiddleware(max_retries=1),
+            ModelFallbackMiddleware("openai/gpt-oss-120b"),
+            ModelCallLimitMiddleware(thread_limit=1),
+        ],
+        response_format=GroqChoice,
+    )
+    response = agent.invoke({
+        "messages": [{"role": "human", "content": str(data)}],
+    })
+    structured = response.get("structured_response")
+    if not isinstance(structured, GroqChoice):
+        raise RuntimeError("Groq returned no structured response")
+    label = structured.label
+    if label not in criteria:
+        raise RuntimeError("Groq returned an unknown label")
+    return {label: 1.0}

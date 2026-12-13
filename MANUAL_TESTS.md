@@ -12,3 +12,9 @@
 - [ ] Exam Mode shows no End button.
 - [ ] Daily Mode countdown, reason prompt, and confirm end the whole session.
 
+## Stage 2
+- [ ] A lecture video can play and remains unlocked after refresh.
+- [ ] A music or song link is blocked and the page stays covered and muted.
+- [ ] A study-with-me video is allowed.
+- [ ] A representative Urdu or Roman Urdu lecture is allowed or blocked consistently with the judge and manual label.
+

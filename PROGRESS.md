@@ -10,3 +10,8 @@
 - Automated tests: `pytest -q` - 8 passed; `node --test extension/tests/lib.test.js` - 2 passed
 - Manual checks: Browser lock, restart, and mode behavior listed in MANUAL_TESTS.md
 
+## Stage 2 - Video judge
+- Status: Complete
+- Automated tests: `pytest -q` - 14 passed; `node --test extension/tests/lib.test.js` - 2 passed
+- Manual checks: Video, song, study-with-me, and multilingual lecture checks listed in MANUAL_TESTS.md
+

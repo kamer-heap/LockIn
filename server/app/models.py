@@ -49,3 +49,18 @@ class SettingsRequest(BaseModel):
     measure_mode: bool
     consent: bool
 
+
+class VideoCheckRequest(BaseModel):
+    video_id: str = Field(min_length=11, max_length=11)
+    is_short: bool = False
+    description: str | None = Field(default=None, max_length=500)
+
+    @field_validator("video_id")
+    @classmethod
+    def video_id_format(cls, value: str) -> str:
+        import re
+
+        if not re.fullmatch(r"[A-Za-z0-9_-]{11}", value):
+            raise ValueError("invalid YouTube video id")
+        return value
+

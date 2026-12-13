@@ -9,11 +9,16 @@ from app.config import LOCKIN_TOKEN
 from app.db import init_db, connect
 from app.models import EndSessionRequest, SessionMode, SettingsRequest, StartSessionRequest
 from app.sessions import active_session, get_setting, session_state
+from app.models import VideoCheckRequest
+from app.judge.graph import Judge
+from app.sessions import phase_from_times
+import httpx
 
 
 app = FastAPI(title="LockIn", docs_url=None, redoc_url=None)
 
 init_db()
+judge = Judge()
 
 
 @app.middleware("http")
@@ -143,4 +148,100 @@ async def get_settings():
         "measure_mode": get_setting("measure_mode", False),
         "consent": get_setting("consent", False),
     }
+
+
+@app.post("/check/video")
+async def check_video(payload: VideoCheckRequest):
+    session = active_session()
+    if session is None:
+        raise HTTPException(status_code=409, detail="No active study session")
+    phase = phase_from_times(
+        session["start_at"],
+        session["end_at"],
+        session["study_min"],
+        session["break_min"],
+        int(time.time()),
+    )
+    if phase != "study":
+        raise HTTPException(status_code=409, detail="No active study session")
+
+    title = ""
+    channel = ""
+    try:
+        async with httpx.AsyncClient(timeout=6.0) as client:
+            response = await client.get(
+                "https://www.youtube.com/oembed",
+                params={
+                    "url": f"https://www.youtube.com/watch?v={payload.video_id}",
+                    "format": "json",
+                },
+            )
+            if response.status_code == 200:
+                oembed = response.json()
+                title = str(oembed.get("title", ""))[:200]
+                channel = str(oembed.get("author_name", ""))[:100]
+    except httpx.HTTPError:
+        pass
+
+    if not title or not channel:
+        with connect() as connection:
+            saved = connection.execute(
+                "SELECT title, channel FROM verdicts "
+                "WHERE key = ? AND kind = 'video' ORDER BY created_at DESC LIMIT 1",
+                (payload.video_id,),
+            ).fetchone()
+        if saved:
+            title = title or saved["title"]
+            channel = channel or saved["channel"]
+    if not title or not channel:
+        return {
+            "allow": False,
+            "label": "not_study",
+            "message": "Could not check",
+            "redirect_url": None,
+        }
+
+    if payload.is_short:
+        with connect() as connection:
+            approved = connection.execute(
+                "SELECT 1 FROM approved WHERE session_id = ? AND video_id = ?",
+                (session["id"], payload.video_id),
+            ).fetchone()
+        if approved is None:
+            result = {
+                "allow": False,
+                "label": "not_study",
+                "message": "Shorts are not approved.",
+                "redirect_url": None,
+            }
+        else:
+            result = {
+                "allow": True,
+                "label": "clear",
+                "message": "Approved Short.",
+                "redirect_url": f"/watch?v={payload.video_id}",
+            }
+    else:
+        courses = get_setting("courses", [])
+        result = judge.classify(
+            kind="video",
+            key=payload.video_id,
+            title=title,
+            channel=channel,
+            description=payload.description or "",
+            goal=session["goal"],
+            courses=courses,
+            level=1,
+            session_id=session["id"],
+        )
+        result["redirect_url"] = None
+
+    if not result["allow"]:
+        with connect() as connection:
+            connection.execute(
+                "INSERT INTO events(at, session_id, type, key, title, level) "
+                "VALUES (?, ?, 'blocked_video', ?, ?, 1)",
+                (int(time.time()), session["id"], payload.video_id, title),
+            )
+    return result
 

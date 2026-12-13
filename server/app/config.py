@@ -26,4 +26,5 @@ def get_or_create_token() -> str:
 
 
 LOCKIN_TOKEN = get_or_create_token()
+ALLOW_AT = 0.70
 
