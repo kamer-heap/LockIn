@@ -16,6 +16,7 @@
       exam.subject + "|" + exam.date
     ).join("\n");
     byId("consent").checked = !!response.settings.consent;
+    byId("measure").checked = !!response.settings.measure_mode;
   });
 
   byId("save").addEventListener("click", async () => {
@@ -33,7 +34,7 @@
     const response = await send({type:"lockin_settings_put", settings:{
       courses,
       exams,
-      measure_mode: false,
+      measure_mode: byId("measure").checked,
       consent: true
     }});
     byId("message").textContent = response && response.ok ? "Saved" : "Could not save";

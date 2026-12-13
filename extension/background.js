@@ -2,6 +2,39 @@ importScripts("lib.js");
 
 const SERVER = "http://127.0.0.1:8000";
 
+chrome.alarms.create("lockin-usage", {periodInMinutes: 0.5});
+
+chrome.alarms.onAlarm.addListener(async (alarm) => {
+  if (alarm.name !== "lockin-usage") return;
+  chrome.idle.queryState(60, async (idleState) => {
+    if (idleState === "locked" || idleState === "idle") return;
+    chrome.tabs.query({active: true, currentWindow: true}, async (tabs) => {
+      const tab = tabs[0];
+      if (!tab || !tab.url || !/^https?:\/\/(www\.|m\.)?youtube\.com\//.test(tab.url)) return;
+      try {
+        const state = await serverRequest("/state");
+        const usageState = state.phase === "break"
+          ? "break"
+          : state.phase === "study"
+            ? "session"
+            : state.measure_mode
+              ? "measure"
+              : null;
+        if (!usageState) return;
+        const videoId = new URL(tab.url).searchParams.get("v");
+        await serverRequest("/usage", {
+          method: "POST",
+          body: JSON.stringify({
+            at: Math.floor(Date.now() / 1000),
+            video_id: videoId && /^[A-Za-z0-9_-]{11}$/.test(videoId) ? videoId : null,
+            state: usageState
+          })
+        });
+      } catch (_) {}
+    });
+  });
+});
+
 async function getToken() {
   const stored = await chrome.storage.local.get(["lockinToken"]);
   return stored.lockinToken || "";
@@ -71,6 +104,15 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       sendResponse({ok: true, result: await serverRequest("/check/batch", {
         method: "POST",
         body: JSON.stringify({items: message.items.slice(0, 20)})
+      })});
+    } else if (message.type === "lockin_report") {
+      sendResponse({ok: true, result: await serverRequest("/report")});
+    } else if (message.type === "lockin_review") {
+      sendResponse({ok: true, result: await serverRequest("/review")});
+    } else if (message.type === "lockin_override") {
+      sendResponse({ok: true, result: await serverRequest("/review/override", {
+        method: "POST",
+        body: JSON.stringify({kind: message.kind, key: message.key})
       })});
     } else {
       sendResponse({ok: false, error: "Unknown request"});

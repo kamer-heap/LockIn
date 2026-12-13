@@ -12,6 +12,7 @@
       return;
     }
     const state = response.state;
+    byId("measure-label").textContent = state.measure_mode ? "on" : "off";
     const session = state.session;
     const active = session && state.phase !== "ended";
     byId("start-view").hidden = !!active;

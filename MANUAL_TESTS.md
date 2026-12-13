@@ -38,3 +38,8 @@
 - [ ] A 1 minute study / 1 minute break plan shows the break countdown and unlocks YouTube during break.
 - [ ] When the break ends, the current YouTube page is covered and checked again.
 
+## Stage 8
+- [ ] Measure mode records YouTube use and blocks nothing while no session is active.
+- [ ] The report shows Before/After data or says Not enough data rather than guessing.
+- [ ] A blocked item can be marked This was wrong only after the session ends.
+

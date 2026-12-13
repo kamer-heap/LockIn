@@ -96,3 +96,39 @@ class BatchItem(BaseModel):
 class BatchCheckRequest(BaseModel):
     items: list[BatchItem] = Field(max_length=20)
 
+
+class UsageRequest(BaseModel):
+    at: int = Field(gt=0)
+    video_id: str | None = None
+    state: str
+
+    @field_validator("video_id")
+    @classmethod
+    def video_id_format(cls, value: str | None) -> str | None:
+        if value is None:
+            return value
+        import re
+
+        if not re.fullmatch(r"[A-Za-z0-9_-]{11}", value):
+            raise ValueError("invalid YouTube video id")
+        return value
+
+    @field_validator("state")
+    @classmethod
+    def state_allowed(cls, value: str) -> str:
+        if value not in {"measure", "session", "break"}:
+            raise ValueError("invalid usage state")
+        return value
+
+
+class OverrideRequest(BaseModel):
+    kind: str
+    key: str = Field(min_length=1, max_length=200)
+
+    @field_validator("kind")
+    @classmethod
+    def kind_allowed(cls, value: str) -> str:
+        if value not in {"video", "search"}:
+            raise ValueError("invalid override kind")
+        return value
+

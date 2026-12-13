@@ -40,3 +40,8 @@
 - Automated tests: `pytest -q` - 27 passed; `node --test extension/tests/lib.test.js` - 3 passed
 - Manual checks: 1-minute break countdown and recheck listed in MANUAL_TESTS.md
 
+## Stage 8 - Records
+- Status: Complete
+- Automated tests: `pytest -q` - 30 passed; `node --test extension/tests/lib.test.js` - 3 passed
+- Manual checks: Measure mode, report, and mistake review listed in MANUAL_TESTS.md
+

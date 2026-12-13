@@ -1,6 +1,7 @@
 import json
 import os
 import time
+import datetime
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
@@ -22,6 +23,7 @@ from app.judge.gemini import SafetyBlock
 from app.judge.groq_backup import classify_batch_with_groq
 from app.judge.rules import keyword_label
 from app.config import ALLOW_AT
+from app.models import UsageRequest, OverrideRequest
 
 
 app = FastAPI(title="LockIn", docs_url=None, redoc_url=None)
@@ -485,4 +487,176 @@ async def check_batch(payload: BatchCheckRequest):
         )
         output.append({"video_id": item.video_id, "allow": result["allow"]})
     return {"items": output}
+
+
+@app.post("/usage")
+async def save_usage(payload: UsageRequest):
+    session = active_session(payload.at)
+    if payload.state == "measure":
+        if session is not None:
+            raise HTTPException(status_code=409, detail="Measure mode is unavailable during a session")
+        if not get_setting("measure_mode", False):
+            raise HTTPException(status_code=409, detail="Measure mode is off")
+    elif session is None:
+        raise HTTPException(status_code=409, detail="No active session")
+    else:
+        phase = phase_from_times(
+            session["start_at"],
+            session["end_at"],
+            session["study_min"],
+            session["break_min"],
+            payload.at,
+        )
+        if payload.state == "session" and phase != "study":
+            raise HTTPException(status_code=409, detail="Not in study phase")
+        if payload.state == "break" and phase != "break":
+            raise HTTPException(status_code=409, detail="Not in break phase")
+
+    with connect() as connection:
+        connection.execute(
+            "INSERT INTO usage(at, video_id, state) VALUES (?, ?, ?)",
+            (payload.at, payload.video_id, payload.state),
+        )
+    return {"saved": True}
+
+
+@app.get("/report")
+async def get_report():
+    with connect() as connection:
+        usage_rows = connection.execute(
+            "SELECT at, video_id, state FROM usage"
+        ).fetchall()
+        sessions = connection.execute(
+            "SELECT id, goal, mode, start_at, end_at, ended_at, end_reason "
+            "FROM sessions ORDER BY start_at DESC"
+        ).fetchall()
+        blocked_events = connection.execute(
+            "SELECT at, type, key, title, level FROM events "
+            "WHERE type IN ('blocked_video', 'blocked_search')"
+        ).fetchall()
+        overrides = connection.execute(
+            "SELECT kind, key, created_at FROM overrides"
+        ).fetchall()
+
+    measure_rows = [row for row in usage_rows if row["state"] == "measure"]
+    session_rows = [row for row in usage_rows if row["state"] == "session"]
+    break_rows = [row for row in usage_rows if row["state"] == "break"]
+    measure_minutes = round(len(measure_rows) * 0.5, 1)
+    session_minutes = round(len(session_rows) * 0.5, 1)
+    break_minutes = round(len(break_rows) * 0.5, 1)
+
+    study_minutes = 0.0
+    off_study_minutes = 0.0
+    measure_video_ids = {
+        row["video_id"] for row in measure_rows if row["video_id"]
+    }
+    counts = {}
+    for row in measure_rows:
+        if row["video_id"]:
+            counts[row["video_id"]] = counts.get(row["video_id"], 0) + 1
+    known_split = True
+    for video_id, count in counts.items():
+        with connect() as connection:
+            verdict = connection.execute(
+                "SELECT probs FROM verdicts "
+                "WHERE key = ? AND kind = 'video' ORDER BY created_at DESC LIMIT 1",
+                (video_id,),
+            ).fetchone()
+        if verdict is None:
+            known_split = False
+            continue
+        import json
+        probs = json.loads(verdict["probs"])
+        allowed = sum(float(probs.get(label, 0.0)) for label in ("clear", "partial", "study_with_me"))
+        minutes = count * 0.5
+        if allowed >= 0.70:
+            study_minutes += minutes
+        else:
+            off_study_minutes += minutes
+
+    hour_counts = {}
+    for event in blocked_events:
+        hour = datetime.datetime.fromtimestamp(event["at"], datetime.timezone.utc).hour
+        hour_counts[hour] = hour_counts.get(hour, 0) + 1
+    most_tempting_hour = None
+    if hour_counts:
+        most_tempting_hour = max(hour_counts, key=lambda hour: hour_counts[hour])
+
+    by_day = {}
+    for row in usage_rows:
+        day = datetime.datetime.fromtimestamp(row["at"], datetime.timezone.utc).date().isoformat()
+        by_day[day] = by_day.get(day, 0) + 0.5
+
+    session_reports = [
+        {
+            "id": row["id"],
+            "goal": row["goal"],
+            "mode": row["mode"],
+            "start_at": row["start_at"],
+            "end_at": row["end_at"],
+            "ended_at": row["ended_at"],
+            "end_reason": row["end_reason"],
+        }
+        for row in sessions
+    ]
+    early_ends = [
+        {"reason": row["end_reason"], "ended_at": row["ended_at"]}
+        for row in sessions
+        if row["ended_at"] is not None and row["end_reason"] is not None
+    ]
+    enough_data = len(sessions) > 0 or len(measure_rows) >= 4
+    return {
+        "youtube_minutes_per_day": by_day,
+        "measure_minutes": measure_minutes,
+        "study_minutes": round(study_minutes, 1),
+        "off_study_minutes": round(off_study_minutes, 1),
+        "session_minutes": session_minutes,
+        "break_minutes": break_minutes,
+        "videos_played": sum(1 for row in usage_rows if row["video_id"] is not None),
+        "videos_blocked": sum(1 for event in blocked_events if event["type"] == "blocked_video"),
+        "searches_blocked": sum(1 for event in blocked_events if event["type"] == "blocked_search"),
+        "most_tempting_hour": most_tempting_hour,
+        "sessions": session_reports,
+        "early_ends": early_ends,
+        "before_after": {
+            "before_days": len({datetime.datetime.fromtimestamp(row["at"], datetime.timezone.utc).date().isoformat() for row in measure_rows}),
+            "after_days": len({datetime.datetime.fromtimestamp(row["at"], datetime.timezone.utc).date().isoformat() for row in session_rows}),
+        },
+        "mistake_overrides": len(overrides),
+        "not_enough_data": not enough_data,
+    }
+
+
+@app.get("/review")
+async def get_review():
+    if active_session() is not None:
+        raise HTTPException(status_code=409, detail="Mistake review is only available after sessions end")
+    with connect() as connection:
+        rows = connection.execute(
+            "SELECT DISTINCT type, key, title FROM events "
+            "WHERE type IN ('blocked_video', 'blocked_search') "
+            "AND session_id IN (SELECT id FROM sessions WHERE ended_at IS NOT NULL)"
+        ).fetchall()
+    return {
+        "items": [
+            {
+                "kind": "video" if row["type"] == "blocked_video" else "search",
+                "key": row["key"],
+                "title": row["title"],
+            }
+            for row in rows
+        ]
+    }
+
+
+@app.post("/review/override")
+async def override_review(payload: OverrideRequest):
+    if active_session() is not None:
+        raise HTTPException(status_code=403, detail="Overrides cannot change during a session")
+    with connect() as connection:
+        connection.execute(
+            "INSERT OR IGNORE INTO overrides(kind, key, created_at) VALUES (?, ?, ?)",
+            (payload.kind, payload.key, int(time.time())),
+        )
+    return {"saved": True}
 
