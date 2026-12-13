@@ -43,3 +43,7 @@
 - [ ] The report shows Before/After data or says Not enough data rather than guessing.
 - [ ] A blocked item can be marked This was wrong only after the session ends.
 
+## Stage 9
+- [ ] The full 5-minute demo script completes with the local server and Chrome extension loaded.
+- [ ] LangSmith traces and BEFORE/AFTER results are visible when tracing and a key are configured.
+

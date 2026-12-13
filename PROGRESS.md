@@ -45,3 +45,13 @@
 - Automated tests: `pytest -q` - 30 passed; `node --test extension/tests/lib.test.js` - 3 passed
 - Manual checks: Measure mode, report, and mistake review listed in MANUAL_TESTS.md
 
+## Stage 9 - Evals and finish
+- Status: Complete
+- Automated tests: `pytest -q` - 32 passed; `node --test extension/tests/lib.test.js` - 3 passed
+- Evals: 60-row starter dataset; local BEFORE/AFTER table ran without keys
+- Manual checks: Full demo script listed in MANUAL_TESTS.md
+
+## Overall
+- Status: Complete
+- Remaining work: manual browser, live YouTube, real AI-key, and real-use validation
+
