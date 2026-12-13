@@ -30,3 +30,7 @@
 - [ ] An unapproved Short and direct `/shorts/ID` page stay blocked.
 - [ ] Wheel, touch, and arrow navigation cannot swipe to another Short.
 
+## Stage 6
+- [ ] Setting an exam tomorrow raises the popup/block level.
+- [ ] Repeating the same blocked item does not raise drift; three distinct blocked items raise strictness.
+

@@ -2,6 +2,7 @@ import time
 from typing import Literal
 
 from app.db import connect
+from app.strictness import level_for_session, nearest_exam
 
 
 Phase = Literal["study", "break", "ended", "none"]
@@ -62,6 +63,7 @@ def session_state(now: int | None = None) -> dict:
                 "level": 1,
                 "mode": None,
                 "measure_mode": get_measure_mode(),
+                "nearest_exam": get_nearest_exam(now),
             }
         session = dict(ended)
         with connect() as connection:
@@ -78,6 +80,7 @@ def session_state(now: int | None = None) -> dict:
             "level": 1,
             "mode": session["mode"],
             "measure_mode": get_measure_mode(),
+            "nearest_exam": get_nearest_exam(now),
         }
 
     phase = phase_from_times(
@@ -102,9 +105,10 @@ def session_state(now: int | None = None) -> dict:
         "phase": phase,
         "phase_end": phase_end,
         "end_at": session["end_at"],
-        "level": 1,
+        "level": get_session_level(session["id"]),
         "mode": session["mode"],
         "measure_mode": get_measure_mode(),
+        "nearest_exam": get_nearest_exam(now),
     }
 
 
@@ -122,4 +126,19 @@ def get_setting(key: str, default):
 
 def get_measure_mode() -> bool:
     return bool(get_setting("measure_mode", False))
+
+
+def get_session_level(session_id: int) -> int:
+    with connect() as connection:
+        blocked = connection.execute(
+            "SELECT COUNT(DISTINCT key) AS count FROM events "
+            "WHERE session_id = ? AND type IN ('blocked_video', 'blocked_search')",
+            (session_id,),
+        ).fetchone()["count"]
+    exams = get_setting("exams", [])
+    return level_for_session(exams, blocked)
+
+
+def get_nearest_exam(now: int | None = None) -> dict | None:
+    return nearest_exam(get_setting("exams", []), now)
 

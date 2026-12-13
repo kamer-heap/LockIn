@@ -22,6 +22,14 @@
       const left = Math.max(0, Math.ceil((state.end_at - Date.now() / 1000) / 60));
       byId("running-time").textContent = "Ends in " + left + " minutes";
       byId("running-level").textContent = "Level: " + (state.level === 1 ? "Normal" : state.level === 2 ? "Strict" : "Very strict");
+      if (state.nearest_exam) {
+        const days = state.nearest_exam.days;
+        byId("running-exam").textContent =
+          state.nearest_exam.subject + " " +
+          (days === 0 ? "today" : days === 1 ? "tomorrow" : "in " + days + " days");
+      } else {
+        byId("running-exam").textContent = "";
+      }
       byId("end-button").hidden = state.mode === "exam";
     }
   }

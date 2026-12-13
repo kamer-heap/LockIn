@@ -30,3 +30,8 @@
 - Automated tests: `pytest -q` - 23 passed; `node --test extension/tests/lib.test.js` - 3 passed
 - Manual checks: Approved Short redirect and swipe blocking listed in MANUAL_TESTS.md
 
+## Stage 6 - Strictness and drift
+- Status: Complete
+- Automated tests: `pytest -q` - 26 passed; `node --test extension/tests/lib.test.js` - 3 passed
+- Manual checks: Exam proximity and distinct blocked-attempt drift listed in MANUAL_TESTS.md
+

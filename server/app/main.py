@@ -9,6 +9,7 @@ from app.config import LOCKIN_TOKEN
 from app.db import init_db, connect
 from app.models import EndSessionRequest, SessionMode, SettingsRequest, StartSessionRequest
 from app.sessions import active_session, get_setting, session_state
+from app.sessions import get_session_level, get_nearest_exam
 from app.models import VideoCheckRequest
 from app.judge.graph import Judge
 from app.sessions import phase_from_times
@@ -147,6 +148,11 @@ async def put_settings(payload: SettingsRequest):
             "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
             [(key, json.dumps(value)) for key, value in values.items()],
         )
+        connection.execute("DELETE FROM exams")
+        connection.executemany(
+            "INSERT INTO exams(subject, date) VALUES (?, ?)",
+            [(exam.subject.strip(), exam.date) for exam in payload.exams],
+        )
     return {"saved": True}
 
 
@@ -175,12 +181,14 @@ async def check_video(payload: VideoCheckRequest):
     if phase != "study":
         raise HTTPException(status_code=409, detail="No active study session")
 
+    level = get_session_level(session["id"])
+    nearest = get_nearest_exam(int(time.time()))
     with connect() as connection:
         approved = connection.execute(
             "SELECT 1 FROM approved WHERE session_id = ? AND video_id = ?",
             (session["id"], payload.video_id),
         ).fetchone()
-    if approved:
+    if approved and level < 3:
         return {
             "allow": True,
             "label": "study_with_me",
@@ -253,6 +261,7 @@ async def check_video(payload: VideoCheckRequest):
             }
     else:
         courses = get_setting("courses", [])
+        level = get_session_level(session["id"])
         result = judge.classify(
             kind="video",
             key=payload.video_id,
@@ -261,7 +270,7 @@ async def check_video(payload: VideoCheckRequest):
             description=payload.description or "",
             goal=session["goal"],
             courses=courses,
-            level=1,
+            level=level,
             session_id=session["id"],
         )
         result["redirect_url"] = None
@@ -284,9 +293,14 @@ async def check_video(payload: VideoCheckRequest):
         with connect() as connection:
             connection.execute(
                 "INSERT INTO events(at, session_id, type, key, title, level) "
-                "VALUES (?, ?, 'blocked_video', ?, ?, 1)",
-                (int(time.time()), session["id"], payload.video_id, title),
+                "VALUES (?, ?, 'blocked_video', ?, ?, ?)",
+                (int(time.time()), session["id"], payload.video_id, title, level),
             )
+        exam_text = ""
+        if nearest:
+            days = nearest["days"]
+            exam_text = f" {nearest['subject']} is {days} day{'s' if days != 1 else ''} away."
+        result["message"] = f"{result['message']}{exam_text}"
     return result
 
 
@@ -307,6 +321,7 @@ async def check_search(payload: SearchCheckRequest):
 
     courses = get_setting("courses", [])
     key = hashlib.sha1(payload.query.lower().encode("utf-8")).hexdigest()[:16]
+    level = get_session_level(session["id"])
     result = judge.classify(
         kind="search",
         key=key,
@@ -315,7 +330,7 @@ async def check_search(payload: SearchCheckRequest):
         description="",
         goal=session["goal"],
         courses=courses,
-        level=1,
+        level=level,
         session_id=session["id"],
     )
     if result["allow"]:
@@ -328,6 +343,11 @@ async def check_search(payload: SearchCheckRequest):
         }
 
     suggestion = suggest_search(session["goal"], courses)
+    nearest = get_nearest_exam(int(time.time()))
+    exam_text = ""
+    if nearest:
+        days = nearest["days"]
+        exam_text = f" {nearest['subject']} is {days} day{'s' if days != 1 else ''} away."
     with connect() as connection:
         existing = connection.execute(
             "SELECT 1 FROM events "
@@ -337,14 +357,14 @@ async def check_search(payload: SearchCheckRequest):
         if existing is None:
             connection.execute(
                 "INSERT INTO events(at, session_id, type, key, title, level) "
-                "VALUES (?, ?, 'blocked_search', ?, ?, 1)",
-                (int(time.time()), session["id"], key, payload.query),
+                "VALUES (?, ?, 'blocked_search', ?, ?, ?)",
+                (int(time.time()), session["id"], key, payload.query, level),
             )
     return {
         "allow": False,
         "label": result["label"],
         "suggestion": suggestion,
-        "message": "Not for study time.",
+        "message": "Not for study time." + exam_text,
     }
 
 
@@ -368,6 +388,7 @@ async def check_batch(payload: BatchCheckRequest):
         raise HTTPException(status_code=422, detail="Maximum 20 result items")
 
     courses = get_setting("courses", [])
+    level = get_session_level(session["id"])
     if not payload.items:
         return {"items": []}
 
@@ -406,7 +427,7 @@ async def check_batch(payload: BatchCheckRequest):
     for index, item in enumerate(payload.items):
         if item.is_short:
             allow = False
-            if gemini_available and not ("safety_block" in locals() and safety_block):
+            if level < 3 and gemini_available and not ("safety_block" in locals() and safety_block):
                 result = judge.classify(
                     kind="video",
                     key=item.video_id,
@@ -415,14 +436,14 @@ async def check_batch(payload: BatchCheckRequest):
                     description="",
                     goal=session["goal"],
                     courses=courses,
-                    level=1,
+                    level=level,
                     session_id=session["id"],
                 )
                 allow = result["allow"]
             elif not gemini_available and batch_probs:
                 probabilities = batch_probs[index]
                 allow, _ = __import__("app.judge.graph", fromlist=["apply_allow_rule"]).apply_allow_rule(
-                    "video", 1, probabilities
+                    "video", level, probabilities
                 )
             if allow:
                 with connect() as connection:
@@ -437,14 +458,14 @@ async def check_batch(payload: BatchCheckRequest):
             if batch_probs:
                 probabilities = batch_probs[index]
                 allow, _ = __import__("app.judge.graph", fromlist=["apply_allow_rule"]).apply_allow_rule(
-                    "video", 1, probabilities
+                    "video", level, probabilities
                 )
                 output.append({"video_id": item.video_id, "allow": allow})
                 continue
             label = keyword_label(item.title, item.channel, "")
             probabilities = {label: 1.0}
             allow, _ = __import__("app.judge.graph", fromlist=["apply_allow_rule"]).apply_allow_rule(
-                "video", 1, probabilities
+                "video", level, probabilities
             )
             output.append({"video_id": item.video_id, "allow": allow})
             continue
@@ -459,7 +480,7 @@ async def check_batch(payload: BatchCheckRequest):
             description="",
             goal=session["goal"],
             courses=courses,
-            level=1,
+            level=level,
             session_id=session["id"],
         )
         output.append({"video_id": item.video_id, "allow": result["allow"]})
