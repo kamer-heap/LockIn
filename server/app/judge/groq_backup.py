@@ -20,6 +20,56 @@ class GroqSearchSuggestion(BaseModel):
     search: str
 
 
+class GroqBatchLabels(BaseModel):
+    labels: list[str]
+
+
+def classify_batch_with_groq(items: list[dict], courses: list[str]) -> list[dict]:
+    api_key = os.getenv("GROQ_API_KEY", "").strip()
+    if not api_key:
+        return []
+    try:
+        model = ChatGroq(
+            model="openai/gpt-oss-20b",
+            api_key=api_key,
+            timeout=10.0,
+        )
+        agent = create_agent(
+            model,
+            tools=None,
+            system_prompt=(
+                "Classify each YouTube video title and channel as one of "
+                "clear, partial, study_with_me, or not_study."
+            ),
+            middleware=[
+                ModelRetryMiddleware(max_retries=1),
+                ModelFallbackMiddleware("openai/gpt-oss-120b"),
+                ModelCallLimitMiddleware(thread_limit=1),
+            ],
+            response_format=GroqBatchLabels,
+        )
+        response = agent.invoke({
+            "messages": [{
+                "role": "human",
+                "content": str({"items": items, "courses": courses}),
+            }],
+        })
+        structured = response.get("structured_response")
+        if not isinstance(structured, GroqBatchLabels):
+            return []
+        allowed_labels = {"clear", "partial", "study_with_me", "not_study"}
+        labels = structured.labels
+        output = []
+        for index in range(len(items)):
+            label = labels[index] if index < len(labels) else "not_study"
+            if label not in allowed_labels:
+                label = "not_study"
+            output.append({label: 1.0})
+        return output
+    except Exception:
+        return []
+
+
 def suggest_search(goal: str, courses: list[str]) -> str:
     api_key = os.getenv("GROQ_API_KEY", "").strip()
     if not api_key:

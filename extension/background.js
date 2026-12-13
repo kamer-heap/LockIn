@@ -67,6 +67,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         method: "POST",
         body: JSON.stringify({query: message.query})
       })});
+    } else if (message.type === "lockin_check_batch") {
+      sendResponse({ok: true, result: await serverRequest("/check/batch", {
+        method: "POST",
+        body: JSON.stringify({items: message.items.slice(0, 20)})
+      })});
     } else {
       sendResponse({ok: false, error: "Unknown request"});
     }

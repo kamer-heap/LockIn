@@ -16,12 +16,18 @@ import httpx
 import hashlib
 from app.models import SearchCheckRequest
 from app.judge.groq_backup import suggest_search
+from app.models import BatchCheckRequest
+from app.judge.gemini import SafetyBlock
+from app.judge.groq_backup import classify_batch_with_groq
+from app.judge.rules import keyword_label
+from app.config import ALLOW_AT
 
 
 app = FastAPI(title="LockIn", docs_url=None, redoc_url=None)
 
 init_db()
 judge = Judge()
+allowed_result_searches: dict[int, set[str]] = {}
 
 
 @app.middleware("http")
@@ -80,6 +86,7 @@ async def start_session(payload: StartSessionRequest):
             (payload.goal, payload.mode.value, now, end_at, study_min, break_min),
         )
         session_id = cursor.lastrowid
+    allowed_result_searches.pop(session_id, None)
     return {
         "session": {
             "id": session_id,
@@ -278,6 +285,7 @@ async def check_search(payload: SearchCheckRequest):
         session_id=session["id"],
     )
     if result["allow"]:
+        allowed_result_searches.setdefault(session["id"], set()).add(key)
         return {
             "allow": True,
             "label": result["label"],
@@ -304,4 +312,96 @@ async def check_search(payload: SearchCheckRequest):
         "suggestion": suggestion,
         "message": "Not for study time.",
     }
+
+
+@app.post("/check/batch")
+async def check_batch(payload: BatchCheckRequest):
+    session = active_session()
+    if session is None:
+        raise HTTPException(status_code=409, detail="No active study session")
+    phase = phase_from_times(
+        session["start_at"],
+        session["end_at"],
+        session["study_min"],
+        session["break_min"],
+        int(time.time()),
+    )
+    if phase != "study":
+        raise HTTPException(status_code=409, detail="No active study session")
+    if not allowed_result_searches.get(session["id"]):
+        raise HTTPException(status_code=409, detail="Batch filtering requires an allowed search")
+    if len(payload.items) > 20:
+        raise HTTPException(status_code=422, detail="Maximum 20 result items")
+
+    courses = get_setting("courses", [])
+    if not payload.items:
+        return {"items": []}
+
+    try:
+        judge.gemini(
+            "video",
+            payload.items[0].title,
+            payload.items[0].channel,
+            "",
+            courses,
+            session["goal"],
+        )
+        gemini_available = True
+    except SafetyBlock:
+        gemini_available = True
+        safety_block = True
+    except Exception:
+        gemini_available = False
+        safety_block = False
+
+    batch_probs = None
+    if not gemini_available:
+        batch_probs = classify_batch_with_groq(
+            [
+                {
+                    "title": item.title,
+                    "channel": item.channel,
+                    "is_short": item.is_short,
+                }
+                for item in payload.items
+            ],
+            courses,
+        )
+
+    output = []
+    for index, item in enumerate(payload.items):
+        if item.is_short:
+            output.append({"video_id": item.video_id, "allow": False})
+            continue
+        if not gemini_available:
+            if batch_probs:
+                probabilities = batch_probs[index]
+                allow, _ = __import__("app.judge.graph", fromlist=["apply_allow_rule"]).apply_allow_rule(
+                    "video", 1, probabilities
+                )
+                output.append({"video_id": item.video_id, "allow": allow})
+                continue
+            label = keyword_label(item.title, item.channel, "")
+            probabilities = {label: 1.0}
+            allow, _ = __import__("app.judge.graph", fromlist=["apply_allow_rule"]).apply_allow_rule(
+                "video", 1, probabilities
+            )
+            output.append({"video_id": item.video_id, "allow": allow})
+            continue
+        if "safety_block" in locals() and safety_block:
+            output.append({"video_id": item.video_id, "allow": False})
+            continue
+        result = judge.classify(
+            kind="video",
+            key=item.video_id,
+            title=item.title,
+            channel=item.channel,
+            description="",
+            goal=session["goal"],
+            courses=courses,
+            level=1,
+            session_id=session["id"],
+        )
+        output.append({"video_id": item.video_id, "allow": result["allow"]})
+    return {"items": output}
 

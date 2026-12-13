@@ -20,3 +20,8 @@
 - Automated tests: `pytest -q` - 17 passed; `node --test extension/tests/lib.test.js` - 2 passed
 - Manual checks: Funny cricket search block listed in MANUAL_TESTS.md
 
+## Stage 4 - Result filter
+- Status: Complete
+- Automated tests: `pytest -q` - 20 passed; `node --test extension/tests/lib.test.js` - 3 passed
+- Manual checks: Approved-only result visibility and late-item filtering listed in MANUAL_TESTS.md
+

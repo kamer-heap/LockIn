@@ -18,6 +18,18 @@ ytm-shorts-lockup-view-model {
   visibility: hidden !important;
 }
 
+.lockin-study ytd-video-renderer,
+.lockin-study ytd-compact-video-renderer,
+.lockin-study yt-lockup-view-model,
+.lockin-study ytm-shorts-lockup-view-model {
+  display: none !important;
+}
+
+.lockin-study [data-lockin="ok"] {
+  display: block !important;
+  visibility: visible !important;
+}
+
 #lockin-cover {
   position: fixed;
   inset: 0;

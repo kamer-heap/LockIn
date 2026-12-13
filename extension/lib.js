@@ -26,7 +26,11 @@
     return String(total);
   }
 
-  const api = { phaseFromTimes, routeYoutubeUrl, formatMinutes };
+  function limitItems(items, limit) {
+    return Array.from(items).slice(0, limit || 20);
+  }
+
+  const api = { phaseFromTimes, routeYoutubeUrl, formatMinutes, limitItems };
   if (typeof module !== "undefined") module.exports = api;
   root.LockInLib = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

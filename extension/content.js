@@ -29,6 +29,71 @@
     cover = null;
   }
 
+  let resultObserver = null;
+
+  function showNoResults() {
+    const message = document.createElement("p");
+    message.id = "lockin-no-results";
+    message.textContent = "No study results. Try another search.";
+    (document.querySelector("ytd-search") || document.body).prepend(message);
+  }
+
+  async function filterResultItems() {
+    const items = LockInLib.limitItems(
+      document.querySelectorAll(LockInSelectors.resultItems),
+      20
+    );
+    const payload = [];
+    for (const item of items) {
+      item.removeAttribute("data-lockin");
+      const link = item.querySelector("a[href]");
+      if (!link) continue;
+      const url = new URL(link.href, location.origin);
+      const videoId = url.searchParams.get("v");
+      if (!videoId || !/^[A-Za-z0-9_-]{11}$/.test(videoId)) continue;
+      const title = item.querySelector("#video-title");
+      const channel = item.querySelector("ytd-channel-name");
+      payload.push({
+        video_id: videoId,
+        title: title ? title.textContent.trim().slice(0, 200) : "YouTube video",
+        channel: channel ? channel.textContent.trim().slice(0, 100) : "",
+        is_short: url.pathname.startsWith("/shorts/")
+      });
+    }
+    if (!payload.length) {
+      showNoResults();
+      return;
+    }
+    const answer = await new Promise((resolve) => {
+      chrome.runtime.sendMessage({
+        type: "lockin_check_batch",
+        items: payload
+      }, (response) => resolve(response && response.ok ? response.result : null));
+    });
+    let allowed = 0;
+    if (answer && answer.items) {
+      for (const verdict of answer.items) {
+        const item = Array.from(items).find((candidate) => {
+          const link = candidate.querySelector("a[href]");
+          return link && new URL(link.href, location.origin).searchParams.get("v") === verdict.video_id;
+        });
+        if (verdict.allow && item) {
+          item.setAttribute("data-lockin", "ok");
+          allowed++;
+        }
+      }
+    }
+    const oldMessage = document.getElementById("lockin-no-results");
+    if (oldMessage) oldMessage.remove();
+    if (allowed === 0) showNoResults();
+  }
+
+  function observeResults() {
+    if (resultObserver) resultObserver.disconnect();
+    resultObserver = new MutationObserver(() => filterResultItems());
+    resultObserver.observe(document.documentElement, {childList: true, subtree: true});
+  }
+
   function makeSearchBlock(suggestion) {
     makeCover("Not for study time", "Try: " + suggestion);
     if (cover) {
@@ -111,6 +176,9 @@
         pauseAndMute();
         return;
       }
+      document.documentElement.classList.add("lockin-study");
+      filterResultItems();
+      observeResults();
     }
     if (route === "watch" || route === "live") {
       const videoId = route === "watch"

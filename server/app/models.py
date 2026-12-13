@@ -76,3 +76,23 @@ class SearchCheckRequest(BaseModel):
             raise ValueError("query is required")
         return value
 
+
+class BatchItem(BaseModel):
+    video_id: str = Field(min_length=11, max_length=11)
+    title: str = Field(min_length=1, max_length=200)
+    channel: str = Field(default="", max_length=100)
+    is_short: bool = False
+
+    @field_validator("video_id")
+    @classmethod
+    def video_id_format(cls, value: str) -> str:
+        import re
+
+        if not re.fullmatch(r"[A-Za-z0-9_-]{11}", value):
+            raise ValueError("invalid YouTube video id")
+        return value
+
+
+class BatchCheckRequest(BaseModel):
+    items: list[BatchItem] = Field(max_length=20)
+

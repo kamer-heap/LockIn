@@ -21,3 +21,7 @@
 ## Stage 3
 - [ ] Searching for "funny cricket" shows the LockIn block screen with one study suggestion.
 
+## Stage 4
+- [ ] Only study results remain visible after an approved search.
+- [ ] Scrolling or loading later results adds no unapproved items.
+
