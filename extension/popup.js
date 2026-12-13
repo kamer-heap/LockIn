@@ -20,7 +20,12 @@
       byId("running-title").textContent = state.mode === "exam" ? "LockIn - EXAM MODE (locked)" : "LockIn";
       byId("running-goal").textContent = "Goal: " + session.goal;
       const left = Math.max(0, Math.ceil((state.end_at - Date.now() / 1000) / 60));
-      byId("running-time").textContent = "Ends in " + left + " minutes";
+      if (state.phase === "break") {
+        const breakLeft = Math.max(0, Math.ceil((state.phase_end - Date.now() / 1000)));
+        byId("running-time").textContent = "Break: " + breakLeft + " seconds";
+      } else {
+        byId("running-time").textContent = "Ends in " + left + " minutes";
+      }
       byId("running-level").textContent = "Level: " + (state.level === 1 ? "Normal" : state.level === 2 ? "Strict" : "Very strict");
       if (state.nearest_exam) {
         const days = state.nearest_exam.days;

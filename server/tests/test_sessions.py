@@ -44,6 +44,13 @@ def test_phase_no_break_plan_is_study():
     assert phase_from_times(100, 1000, 15, 0, 500) == "study"
 
 
+def test_one_minute_study_break_cycle():
+    start = 100
+    assert phase_from_times(start, start + 120, 1, 1, start) == "study"
+    assert phase_from_times(start, start + 120, 1, 1, start + 60) == "break"
+    assert phase_from_times(start, start + 120, 1, 1, start + 120) == "ended"
+
+
 def test_exam_early_end_is_forbidden():
     set_consent()
     start = client.post(

@@ -57,3 +57,18 @@ ytm-shorts-lockup-view-model {
   border-radius: 8px;
   cursor: pointer;
 }
+
+#lockin-break {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2147483646;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: #fff;
+  color: #111;
+  font-family: system-ui, sans-serif;
+  font-weight: 700;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+}

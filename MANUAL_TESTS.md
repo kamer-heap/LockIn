@@ -34,3 +34,7 @@
 - [ ] Setting an exam tomorrow raises the popup/block level.
 - [ ] Repeating the same blocked item does not raise drift; three distinct blocked items raise strictness.
 
+## Stage 7
+- [ ] A 1 minute study / 1 minute break plan shows the break countdown and unlocks YouTube during break.
+- [ ] When the break ends, the current YouTube page is covered and checked again.
+

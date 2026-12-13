@@ -35,3 +35,8 @@
 - Automated tests: `pytest -q` - 26 passed; `node --test extension/tests/lib.test.js` - 3 passed
 - Manual checks: Exam proximity and distinct blocked-attempt drift listed in MANUAL_TESTS.md
 
+## Stage 7 - Breaks
+- Status: Complete
+- Automated tests: `pytest -q` - 27 passed; `node --test extension/tests/lib.test.js` - 3 passed
+- Manual checks: 1-minute break countdown and recheck listed in MANUAL_TESTS.md
+

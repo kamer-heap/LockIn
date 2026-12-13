@@ -2,6 +2,22 @@
   let lastUrl = "";
   let state = null;
   let cover = null;
+  let breakBanner = null;
+
+  function updateBreakBanner() {
+    if (!state || state.phase !== "break") {
+      if (breakBanner) breakBanner.remove();
+      breakBanner = null;
+      return;
+    }
+    if (!breakBanner) {
+      breakBanner = document.createElement("div");
+      breakBanner.id = "lockin-break";
+      (document.documentElement || document.body).appendChild(breakBanner);
+    }
+    const left = Math.max(0, Math.ceil((state.phase_end - Date.now() / 1000)));
+    breakBanner.textContent = "Break - " + left + " seconds";
+  }
 
   function makeCover(title, detail) {
     if (cover) cover.remove();
@@ -143,8 +159,10 @@
     }
     if (state.phase === "break") {
       clearCover();
+      updateBreakBanner();
       return;
     }
+    updateBreakBanner();
 
     if (route === "blocked") {
       makeCover("Not for study time", "This YouTube page is blocked during study time.");
