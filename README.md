@@ -26,25 +26,42 @@
 13. [Setup on Windows](#13-setup-on-windows)
 14. [Demo script](#14-demo-script)
 15. [Testing and results](#15-testing-and-results)
-16. [Known limits](#16-known-limits)
+16. [Course topics used](#16-course-topics-used)
+17. [Changes since the proposal](#17-changes-since-the-proposal)
+18. [Test plan and pilot](#18-test-plan-and-pilot-planned)
+19. [Known limits](#19-known-limits)
+20. [Future work](#20-future-work)
 
 ---
 
 ## 1. The problem
 
-A student opens YouTube for a good reason, such as a lecture or a study-with-me video. Then the home feed, side suggestions and Shorts pull them away, and hours are lost.
+Many students open YouTube for a good reason, like study music or a lecture. Then the feed pulls them in, and hours are lost.
 
-The usual fixes do not work well:
+The obvious fixes do not work:
 
-| Common tool | Why it fails |
+- Blocking YouTube fully does not help, because students need it to study.
+- A list of allowed channels does not help, because we study a new topic from a new channel every day.
+- A block with an "allow anyway" button gets switched off exactly when we feel lazy.
+
+### What exists today, and what is missing
+
+| Type of tool | Problem we found |
 |---|---|
-| Block YouTube fully | Students need YouTube to study, so they turn the blocker off. |
-| Allow only some channels | A new topic often comes from a new channel. |
-| "Allow anyway" or "5 more minutes" button | It gets pressed exactly when the student feels lazy. |
+| Phone focus mode | One tap on the "5-minute break" button removes the block. |
+| Channel allow-list apps (for example Regain) | A new study topic from a channel that is not on the list gets blocked. |
+| Simple site blockers | They block everything, so students turn them off to watch a lecture. |
+| Small AI focus extensions | Some exist. In the ones we checked, we did not find all of these together: judging by topic, no bypass, exam awareness and measured results. |
+
+We checked a limited number of tools, so we do not claim that no such product exists.
 
 **Who it is for:** university students who study from YouTube on a laptop.
 
 ## 2. How LockIn solves it
+
+Before studying, you set a goal and a time. The session then starts. The AI allows only study videos, the feed is hidden, and there is no way to allow a blocked video.
+
+**Example:** a student starts at 4:00 pm with the goal "Database lecture" for 2 hours. The home feed disappears and only search is left. A video called "SQL joins explained" plays. At 5:10 pm the student opens a funny cricket video. LockIn blocks it and, if a database quiz is near, reminds the student about it. There is no button to skip the block.
 
 | Problem | What LockIn does |
 |---|---|
@@ -125,37 +142,90 @@ If the video is a database lecture, `allow` is `true`, the cover is removed and 
 
 ## 5. Architecture
 
-LockIn has four parts: the Chrome extension, a local server, the AI models and a local database.
+### System architecture
+
+```mermaid
+flowchart TB
+    U(["Student"])
+
+    subgraph BROWSER["1. Chrome browser: what the student sees"]
+        direction TB
+        UI["Popup, Setup, Report pages<br/>goal, time, mode, exams, review"]
+        YT["YouTube page"]
+        CS["Content script<br/>hide feed, check pages, pause and block"]
+        BG["Background worker<br/>calls the server, logs usage"]
+    end
+
+    subgraph SERVER["2. Local server: FastAPI on 127.0.0.1:8000"]
+        direction TB
+        API["API routes<br/>token check and input validation"]
+        SES["Sessions and breaks"]
+        STR["Strictness<br/>exam dates and blocked tries"]
+        REP["Report and mistake review"]
+    end
+
+    subgraph JUDGE["3. Judge: is this study?"]
+        direction TB
+        OV["User corrections"]
+        SC["Saved answers"]
+        GD["Guard and word rules"]
+        AL["Allow rule: 0.70 or more"]
+    end
+
+    subgraph DATA["4. SQLite database: lockin.db"]
+        DB[("settings, exams, sessions,<br/>verdicts, approved, events,<br/>usage, overrides")]
+    end
+
+    subgraph CLOUD["Outside services"]
+        OE["YouTube oEmbed<br/>title and channel"]
+        GEM["Gemini Decisions API<br/>main AI judge"]
+        GRQ["Groq<br/>backup judge and suggestions"]
+        LS["LangSmith<br/>optional tracing"]
+    end
+
+    U --> UI
+    U --> YT
+    CS <--> YT
+    CS <--> BG
+    UI <--> BG
+    BG <-->|"HTTP with secret token"| API
+    API --> SES
+    API --> STR
+    API --> REP
+    API --> OV
+    OV --> SC
+    SC --> GD
+    GD --> GEM
+    GEM -.->|"if it fails"| GRQ
+    GEM --> AL
+    GRQ --> AL
+    GD -.->|"if both fail: word rules"| AL
+    AL --> API
+    API --> OE
+    API -->|"blocked search"| GRQ
+    GEM -.-> LS
+    GRQ -.-> LS
+    SES <--> DB
+    STR <--> DB
+    REP <--> DB
+    OV <--> DB
+    SC <--> DB
+```
+
+The diagram shows the main path. A saved answer or a user correction skips the AI call.
+
+### Input to output
 
 ```mermaid
 flowchart LR
-    U([Student]) --> Y[YouTube page]
-    subgraph EXT["Chrome extension"]
-        C["content.js<br/>hides, covers, pauses"]
-        P["popup, setup, report"]
-        B["background.js<br/>only part that calls the server"]
-    end
-    Y <--> C
-    U --> P
-    C <--> B
-    P <--> B
-    B <-->|"HTTP + secret token"| S
-    subgraph LOCAL["Laptop: 127.0.0.1:8000"]
-        S["FastAPI server"]
-        J["Judge"]
-        D[("SQLite: lockin.db")]
-    end
-    S --> J
-    S <--> D
-    J <--> D
-    S -->|"title and channel"| O[YouTube oEmbed]
-    J --> G["Gemini Decisions API<br/>main judge"]
-    J -.->|"if Gemini fails"| Q["Groq<br/>backup judge"]
-    S -->|"search suggestion, batch backup"| Q
-    J -.->|"trace, if turned on"| L[LangSmith]
+    I["INPUT<br/>goal, time, mode, exams<br/>search words or video"] --> E["Extension<br/>pauses and covers the page"]
+    E --> S["Server<br/>checks session and level"]
+    S --> J["Judge<br/>gives probabilities"]
+    J --> R["Rule<br/>allow or block"]
+    R --> O["OUTPUT<br/>video plays, or block screen<br/>with a study suggestion for searches"]
 ```
 
-**Input to output in one line:** student action → content script → background worker → FastAPI → judge → allow or block → screen.
+---
 
 ## 6. Backend components
 
@@ -425,7 +495,46 @@ Read these numbers carefully:
 
 Browser checks are listed in [`MANUAL_TESTS.md`](MANUAL_TESTS.md).
 
-## 16. Known limits
+## 16. Course topics used
+
+| Course topic | How LockIn uses it | Status |
+|---|---|---|
+| LangGraph state and graph | Judge flow | Graph builder written with one node, not yet used by the live server |
+| LangGraph SqliteSaver | Short-term memory | Set up in code, not yet used. Blocked tries are counted from the `events` table |
+| `create_agent`, messages, structured output | Groq backup, batch and suggestion | Used |
+| Retry, fallback and call limit middleware | Groq calls | Used |
+| Groq models | Backup judge and search suggestion | Used |
+| Long-term memory with SQLite | Saved answers, corrections, exams | Used |
+| Guardrails against prompt injection | Video text is not trusted | Used |
+| Context engineering | Only the needed fields are sent | Used |
+| Tracing and evals | LangSmith tracing, local rule comparison | Partly used |
+| Tools and tool errors | The code already knows the facts | Not used |
+| RAG, CRAG, Self-RAG | No documents to search | Not used |
+| MCP | Calendar connection is for later | Not used |
+| Streaming, subagents, human approval | No clear benefit, and approval would be a bypass | Not used |
+
+## 17. Changes since the proposal
+
+The design changed while we built it. This README describes the current version.
+
+| Proposal | Current version |
+|---|---|
+| Only videos that match today's goal | Any study subject is allowed, so sudden teacher tasks are not blocked |
+| One strict session | Two modes: Daily (can end the whole session) and Exam (locked) |
+| Shorts hidden | Shorts open only from an approved search |
+| Groq is the main AI | Gemini is the main judge, Groq is the backup |
+| Instagram fully blocked | Not in this version |
+| Block screen shows the end time | Block screen shows the reason and exam warning. The end time is on the study home screen |
+| Small pilot with measured results | Planned, not done yet |
+
+## 18. Test plan and pilot (planned)
+
+- **AI accuracy:** label 50 to 100 searches and videos by hand, then count good videos wrongly blocked and bad videos wrongly allowed. Also measure how fast each decision is.
+- **Small pilot:** our 4 team members compare a few days of normal use with days using LockIn. We measure off-topic minutes, blocked tries and a 1 to 5 rating.
+
+A pilot this small shows a direction, not proof. We will report only what we measure.
+
+## 19. Known limits
 
 - The extension can be turned off or removed. Other browsers and phones are not controlled.
 - The judge reads the title and channel. It does not watch the video.
@@ -437,6 +546,18 @@ Browser checks are listed in [`MANUAL_TESTS.md`](MANUAL_TESTS.md).
 - The report's "most tempting hour" and day grouping use UTC time, not Pakistan time.
 - Only the first 20 search results are checked. The rest stay hidden.
 
-## Future work
+## 20. Future work
 
-Use the LangGraph flow in the live server, run full LangSmith experiments on the AI judge, read video captions, read the syllabus, connect a calendar, block Instagram, and add a phone version.
+| Idea | What it means |
+|---|---|
+| LangGraph in the live server | Run the judge steps as graph nodes |
+| Full AI evals | LangSmith experiments on the real AI judge |
+| Calendar connection | Read exam dates automatically |
+| Video captions | Judge a video by what is said in it |
+| Syllabus-aware judging | The AI knows your course topics |
+| Uninstall waiting time | A delay before the tool can be removed |
+| Accountability partner | A friend sees your weekly report, with your permission |
+| Next-goal prompt | Ask for a new goal after one is reached |
+| Focus hours and marks | Check if more focus hours lead to better quiz marks |
+| Instagram and phone version | Block other apps and control the phone |
+| Better Urdu and Roman Urdu | Judge Urdu searches and titles well |
