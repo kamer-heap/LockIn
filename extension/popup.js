@@ -1,5 +1,10 @@
 (() => {
   const byId = (id) => document.getElementById(id);
+  function show(text) {
+    const node = byId("message");
+    node.textContent = text;
+    node.dataset.state = /^(Saved|Server is reachable|Session started)$/.test(text) ? "ok" : (text ? "bad" : "");
+  }
 
   function send(message) {
     return new Promise((resolve) => chrome.runtime.sendMessage(message, resolve));
@@ -8,7 +13,7 @@
   async function refresh() {
     const response = await send({type: "lockin_state"});
     if (!response || !response.ok) {
-      byId("message").textContent = "Start the LockIn server";
+      show("Start the LockIn server");
       return;
     }
     const state = response.state;
@@ -47,7 +52,7 @@
     const study = Number(byId("study-min").value);
     const breaks = Number(byId("break-min").value);
     if (!goal || minutes < 15 || minutes > 240) {
-      byId("message").textContent = "Enter a goal and 15 to 240 minutes.";
+      show("Enter a goal and 15 to 240 minutes.");
       return;
     }
     const endAt = new Date(Date.now() + minutes * 60000);
@@ -69,21 +74,34 @@
         break_min: Number(byId("break-min").value)
       }
     });
-    byId("message").textContent = response && response.ok ? "Session started" : (response && response.error || "Could not start");
+    show(response && response.ok ? "Session started" : (response && response.error || "Could not start"));
     byId("end-confirm").hidden = true;
     await refresh();
   });
 
-  byId("end-button").addEventListener("click", async () => {
-    byId("end-button").disabled = true;
-    await new Promise((resolve) => setTimeout(resolve, 30000));
-    const reason = window.prompt("Why are you ending early?", "Emergency");
-    if (!reason) {
-      byId("end-button").disabled = false;
-      return;
-    }
-    await send({type: "lockin_end", reason});
-    byId("end-button").disabled = false;
+  // End session: 30 second countdown, then pick a reason (same rule as before).
+  byId("end-button").addEventListener("click", () => {
+    byId("running-view").hidden = true;
+    byId("end-flow").hidden = false;
+    let left = 30;
+    byId("count").textContent = left;
+    const timer = setInterval(() => {
+      left -= 1;
+      byId("count").textContent = left;
+      if (left <= 0) {
+        clearInterval(timer);
+        byId("end-reason").disabled = false;
+        byId("confirm-end").disabled = false;
+        byId("end-reason").focus();
+      }
+    }, 1000);
+  });
+
+  byId("confirm-end").addEventListener("click", async () => {
+    byId("confirm-end").disabled = true;
+    await send({type: "lockin_end", reason: byId("end-reason").value});
+    byId("end-flow").hidden = true;
+    byId("end-reason").disabled = true;
     await refresh();
   });
 

@@ -6,10 +6,8 @@ from langsmith import traceable
 
 from app.judge.prompts import SEARCH_CRITERIA, SEARCH_INSTRUCTIONS, VIDEO_CRITERIA, video_instructions
 
-
 class SafetyBlock(Exception):
     pass
-
 
 @traceable
 def classify_with_gemini(
@@ -79,7 +77,7 @@ def classify_with_gemini(
     if response.status_code == 429:
         raise RuntimeError("Gemini rate limit")
     if response.status_code >= 400:
-        raise RuntimeError("Gemini request failed")
+        raise RuntimeError(f"Gemini HTTP {response.status_code}: {response.text[:200]}")
 
     body = response.json()
     answer = body.get("answers", {}).get("kind")

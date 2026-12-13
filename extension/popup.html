@@ -3,22 +3,26 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>LockIn</title>
+  <title>YouTube Study</title>
   <link rel="stylesheet" href="ui.css">
 </head>
 <body>
   <main class="popup">
-    <h1>LockIn</h1>
+    <header class="brand"><svg viewBox="0 0 64 58" aria-hidden="true"><rect x="2" y="16" width="60" height="40" rx="12" fill="#FF0000"/><path d="M26 27l16 9-16 9z" fill="#fff"/><path d="M10 12l22-9 22 9-22 9z" fill="#fff"/><path d="M18 17v7c0 3 6 5 14 5s14-2 14-5v-7l-14 6z" fill="#dfe6f0"/></svg><span>YouTube <b>Study</b></span></header>
     <section id="start-view">
-      <label>Goal <input id="goal" maxlength="200" required></label>
-      <label>Minutes <input id="minutes" type="number" min="15" max="240" value="60"></label>
+      <label>Your Study Goal <input id="goal" maxlength="200" required placeholder="e.g. Prepare for database quiz..."></label>
+      <label>Study Duration (Minutes) <input id="minutes" type="number" min="15" max="240" value="60"></label>
       <fieldset>
         <legend>Mode</legend>
-        <label><input type="radio" name="mode" value="daily" checked> Daily</label>
-        <label><input type="radio" name="mode" value="exam"> Exam</label>
+        <div class="modes">
+          <label class="mode"><input type="radio" name="mode" value="daily" checked><span>Daily</span></label>
+          <label class="mode"><input type="radio" name="mode" value="exam"><span>Exam</span></label>
+        </div>
       </fieldset>
-      <label>Study minutes <input id="study-min" type="number" min="0" max="240" value="50"></label>
-      <label>Break minutes <input id="break-min" type="number" min="0" max="240" value="10"></label>
+      <div class="row">
+        <label>Study Minutes <input id="study-min" type="number" min="0" max="240" value="50"></label>
+        <label>Break Minutes <input id="break-min" type="number" min="0" max="240" value="10"></label>
+      </div>
       <div id="end-confirm" hidden>
         <p id="confirm-text"></p>
         <button id="confirm-start" type="button">Confirm start</button>
@@ -28,15 +32,23 @@
     <section id="running-view" hidden>
       <h2 id="running-title"></h2>
       <p id="running-goal"></p>
-      <p id="running-time"></p>
+      <div class="timer-card"><p id="running-time"></p></div>
       <p id="running-level"></p>
       <p id="running-exam"></p>
       <button id="end-button" type="button">End session</button>
     </section>
+    <section id="end-flow" hidden>
+      <div class="ring"><span id="count">30</span><small>sec</small></div>
+      <p>Why are you ending early?</p>
+      <select id="end-reason" disabled aria-label="Reason for ending early">
+        <option>Emergency</option><option>Finished early</option><option>Tired</option><option>Other</option>
+      </select>
+      <button id="confirm-end" type="button" disabled>End session</button>
+    </section>
     <p id="message" role="status"></p>
     <nav>
-      <button id="setup-button" type="button">Setup</button>
-      <button id="report-button" type="button">Report</button>
+      <button id="setup-button" type="button" class="ghost">Setup</button>
+      <button id="report-button" type="button" class="ghost">Report</button>
       <span>Measure: <strong id="measure-label">off</strong></span>
     </nav>
   </main>

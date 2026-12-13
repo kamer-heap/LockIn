@@ -14,5 +14,6 @@ const LockInSelectors = {
   mobileShorts: "ytm-shorts-lockup-view-model",
   lockup: "yt-lockup-view-model",
   video: "video",
+  resultChannel: "ytd-channel-name, .yt-content-metadata-view-model__metadata-row, .yt-content-metadata-view-model-wiz__metadata-row",
   resultItems: "ytd-video-renderer,ytd-compact-video-renderer,yt-lockup-view-model,ytm-shorts-lockup-view-model"
 };

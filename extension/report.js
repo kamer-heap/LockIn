@@ -3,10 +3,21 @@
     return new Promise((resolve) => chrome.runtime.sendMessage(message, resolve));
   }
 
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
   function addText(parent, tag, text) {
-    const element = document.createElement(tag);
-    element.textContent = text;
-    parent.appendChild(element);
+    parent.appendChild(el(tag, "", text));
+  }
+
+  function stat(parent, label, value) {
+    const card = el("div", "card stat");
+    card.append(el("span", "label", label), el("strong", "value", String(value)));
+    parent.appendChild(card);
   }
 
   Promise.all([
@@ -25,14 +36,14 @@
     if (report.not_enough_data) {
       addText(numbers, "p", "Not enough data");
     } else {
-      addText(numbers, "p", "YouTube: " + report.measure_minutes + " measure minutes");
-      addText(numbers, "p", "Study: " + report.study_minutes + " minutes");
-      addText(numbers, "p", "Off-study: " + report.off_study_minutes + " minutes");
-      addText(numbers, "p", "Videos played: " + report.videos_played);
-      addText(numbers, "p", "Videos blocked: " + report.videos_blocked);
-      addText(numbers, "p", "Searches blocked: " + report.searches_blocked);
+      stat(numbers, "YouTube measure minutes", report.measure_minutes);
+      stat(numbers, "Study minutes", report.study_minutes);
+      stat(numbers, "Off-study minutes", report.off_study_minutes);
+      stat(numbers, "Videos played", report.videos_played);
+      stat(numbers, "Videos blocked", report.videos_blocked);
+      stat(numbers, "Searches blocked", report.searches_blocked);
       if (report.most_tempting_hour !== null) {
-        addText(numbers, "p", "Most tempting hour: " + report.most_tempting_hour + ":00");
+        stat(numbers, "Most tempting hour", report.most_tempting_hour + ":00");
       }
     }
     addText(beforeAfter, "h2", "Before / After");
@@ -44,10 +55,8 @@
       addText(sessions, "p", "Not enough data");
     }
     report.sessions.forEach((session) => {
-      const item = document.createElement("p");
-      item.textContent = session.goal + " - " + session.mode +
-        (session.end_reason ? " - " + session.end_reason : "");
-      sessions.appendChild(item);
+      addText(sessions, "p", session.goal + " - " + session.mode +
+        (session.end_reason ? " - " + session.end_reason : ""));
     });
 
     addText(review, "h2", "Mistake review");
@@ -58,17 +67,14 @@
     const items = reviewResponse.result.items || [];
     if (!items.length) addText(review, "p", "No blocked items");
     items.forEach((item) => {
-      const row = document.createElement("p");
-      const label = document.createElement("span");
-      label.textContent = item.title + " ";
-      const button = document.createElement("button");
+      const row = el("div", "review-row");
+      const button = el("button", "", "This was wrong");
       button.type = "button";
-      button.textContent = "This was wrong";
       button.addEventListener("click", async () => {
         await send({type: "lockin_override", kind: item.kind, key: item.key});
         button.disabled = true;
       });
-      row.append(label, button);
+      row.append(el("span", "", item.title), button);
       review.appendChild(row);
     });
   });

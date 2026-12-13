@@ -1,41 +1,89 @@
+/* YouTube Study design tokens and shared components */
 :root {
-  color-scheme: light dark;
-  font-family: system-ui, sans-serif;
+  --bg: #0B1F3B; --surface: #1E3A5F; --text: #E5E7EB; --muted: #94A3B8;
+  --red: #FF0000; --action-red: #B91C1C; --amber: #F59E0B; --green: #22C55E;
+  --border: rgba(255,255,255,.10);
+  --radius-card: 16px; --radius-input: 999px; --radius-button: 999px;
 }
-
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body {
-  margin: 0;
-  min-width: 340px;
-  background: Canvas;
-  color: CanvasText;
+  margin: 0; min-height: 100vh; font: 16px/1.5 Poppins, Inter, "Segoe UI", system-ui, sans-serif;
+  background: linear-gradient(135deg, var(--bg), var(--surface)); color: var(--text);
 }
+h1, h2 { margin: 0; font-weight: 700; }
+h1 { font-size: 32px; } h2 { font-size: 24px; }
+b { color: var(--red); }
+.brand { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 700; }
+.brand svg { width: 40px; flex: none; }
 
-.popup, .setup {
-  padding: 16px;
+label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; color: var(--muted); }
+label.check { flex-direction: row; align-items: center; gap: 10px; font-size: 16px; font-weight: 400; color: var(--text); }
+input:not([type=checkbox]):not([type=radio]), select, textarea {
+  width: 100%; min-height: 44px; padding: 12px 16px; background: var(--surface); color: var(--text);
+  border: 1px solid rgba(255,255,255,.2); border-radius: var(--radius-input); font: inherit;
 }
-
-label {
-  display: block;
-  margin: 10px 0;
-}
-
-input, textarea, button {
-  font: inherit;
-}
-
-input[type="text"], input[type="number"], input[type="password"], textarea {
-  width: 100%;
-  box-sizing: border-box;
-}
-
+textarea { min-height: 96px; border-radius: 16px; resize: vertical; }
+input::placeholder, textarea::placeholder { color: var(--muted); }
+input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--action-red); }
 button {
-  margin: 4px;
-  padding: 8px 12px;
-  cursor: pointer;
+  min-height: 44px; padding: 10px 24px; border-radius: var(--radius-button); background: var(--action-red);
+  color: #fff; border: 1px solid rgba(255,255,255,.15); font: 600 16px Poppins, Inter, "Segoe UI", system-ui, sans-serif; cursor: pointer;
 }
-
-fieldset {
-  border: 0;
-  padding: 0;
+button.ghost { background: rgba(255,255,255,.06); border-color: var(--border); color: var(--text); }
+button:hover { filter: brightness(1.15); }
+button:disabled, select:disabled { opacity: .5; cursor: not-allowed; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, .mode input:focus-visible + span {
+  outline: 3px solid var(--amber); outline-offset: 3px;
 }
+fieldset { border: 0; margin: 0; padding: 0; }
+legend { padding: 0; margin-bottom: 6px; font-size: 14px; font-weight: 600; color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); padding: 24px; }
+.note { padding: 14px 16px; border-radius: 16px; background: rgba(255,255,255,.06); border: 1px solid var(--border); font-size: 14px; color: var(--muted); }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 
+#message { margin: 0; min-height: 24px; font-size: 14px; }
+#message[data-state=ok] { color: var(--green); }
+#message[data-state=ok]::before { content: "\2713  "; }
+#message[data-state=bad] { color: #FCA5A5; }
+#message[data-state=bad]::before { content: "\26A0  "; }
+
+/* popup */
+.popup { width: 380px; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.popup section { display: flex; flex-direction: column; gap: 12px; }
+.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mode { position: relative; font-size: 16px; color: var(--text); }
+.mode input { position: absolute; opacity: 0; inset: 0; }
+.mode span { display: block; text-align: center; padding: 10px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); font-weight: 600; cursor: pointer; }
+.mode input:checked + span { background: var(--action-red); }
+#end-confirm { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 16px; background: rgba(255,255,255,.06); border: 1px solid var(--border); }
+#end-confirm p { margin: 0; font-size: 14px; }
+.timer-card { text-align: center; padding: 16px; border-radius: 16px; background: rgba(255,255,255,.06); border: 1px solid var(--border); }
+#running-time { margin: 0; font-size: 32px; font-weight: 700; line-height: 1.2; color: var(--amber); }
+#running-goal { margin: 0; font-size: 18px; font-weight: 600; }
+#running-level, #running-exam { margin: 0; color: var(--muted); }
+#running-title { font-size: 18px; }
+.popup nav { display: flex; align-items: center; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
+.popup nav button { min-height: 44px; padding: 8px 16px; font-size: 14px; }
+.popup nav span { margin-left: auto; font-size: 14px; color: var(--muted); }
+.ring { width: 150px; height: 150px; margin: 8px auto; border-radius: 50%; border: 8px solid var(--amber); display: grid; place-content: center; text-align: center; }
+.ring span { font-size: 48px; font-weight: 700; line-height: 1; }
+.ring small { color: var(--amber); font-weight: 600; }
+#end-flow { text-align: center; }
+#end-flow p { margin: 0; font-size: 18px; font-weight: 600; }
+
+/* setup and report pages */
+.page { max-width: 1040px; margin: 0 auto; padding: 32px; display: grid; gap: 24px; }
+.setup-layout { display: grid; grid-template-columns: 260px 1fr; gap: 32px; }
+.side { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.side svg { width: 90px; } .side p { margin: 0; color: var(--muted); }
+.form { display: flex; flex-direction: column; gap: 16px; }
+.actions { display: flex; gap: 12px; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.stat { display: flex; flex-direction: column; gap: 4px; padding: 20px; }
+.stat .label { font-size: 14px; color: var(--muted); }
+.stat .value { font-size: 32px; font-weight: 700; }
+.panel { display: flex; flex-direction: column; gap: 12px; }
+.panel p { margin: 0; }
+.review-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+@media (max-width: 800px) { .setup-layout, .stats { grid-template-columns: 1fr; } .page { padding: 16px; } }

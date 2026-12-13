@@ -1,7 +1,9 @@
+import asyncio
 import json
 import os
 import time
 import datetime
+from concurrent.futures import ThreadPoolExecutor
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
@@ -19,12 +21,11 @@ import hashlib
 from app.models import SearchCheckRequest
 from app.judge.groq_backup import suggest_search
 from app.models import BatchCheckRequest
-from app.judge.gemini import SafetyBlock
 from app.judge.groq_backup import classify_batch_with_groq
 from app.judge.rules import keyword_label
 from app.config import ALLOW_AT
+from app.judge.graph import apply_allow_rule
 from app.models import UsageRequest, OverrideRequest
-
 
 app = FastAPI(title="LockIn", docs_url=None, redoc_url=None)
 
@@ -32,14 +33,12 @@ init_db()
 judge = Judge()
 allowed_result_searches: dict[int, set[str]] = {}
 
-
 @app.middleware("http")
 async def require_token(request: Request, call_next):
     token = request.headers.get("X-LockIn-Token")
     if token != LOCKIN_TOKEN:
         return JSONResponse(status_code=401, content={"detail": "Unauthorized"})
     return await call_next(request)
-
 
 @app.get("/health")
 async def health():
@@ -50,11 +49,9 @@ async def health():
         "langsmith_key": bool(os.getenv("LANGSMITH_API_KEY", "").strip()),
     }
 
-
 @app.get("/state")
 async def state():
     return session_state()
-
 
 @app.post("/session/start")
 async def start_session(payload: StartSessionRequest):
@@ -102,7 +99,6 @@ async def start_session(payload: StartSessionRequest):
         }
     }
 
-
 @app.post("/session/end")
 async def end_session(payload: EndSessionRequest):
     session = active_session()
@@ -121,7 +117,6 @@ async def end_session(payload: EndSessionRequest):
         )
         connection.execute("DELETE FROM approved WHERE session_id = ?", (session["id"],))
     return {"saved": True}
-
 
 @app.put("/settings")
 async def put_settings(payload: SettingsRequest):
@@ -157,7 +152,6 @@ async def put_settings(payload: SettingsRequest):
         )
     return {"saved": True}
 
-
 @app.get("/settings")
 async def get_settings():
     return {
@@ -166,7 +160,6 @@ async def get_settings():
         "measure_mode": get_setting("measure_mode", False),
         "consent": get_setting("consent", False),
     }
-
 
 @app.post("/check/video")
 async def check_video(payload: VideoCheckRequest):
@@ -264,7 +257,8 @@ async def check_video(payload: VideoCheckRequest):
     else:
         courses = get_setting("courses", [])
         level = get_session_level(session["id"])
-        result = judge.classify(
+        result = await asyncio.to_thread(
+            judge.classify,
             kind="video",
             key=payload.video_id,
             title=title,
@@ -305,9 +299,8 @@ async def check_video(payload: VideoCheckRequest):
         result["message"] = f"{result['message']}{exam_text}"
     return result
 
-
 @app.post("/check/search")
-async def check_search(payload: SearchCheckRequest):
+def check_search(payload: SearchCheckRequest):
     session = active_session()
     if session is None:
         raise HTTPException(status_code=409, detail="No active study session")
@@ -366,12 +359,15 @@ async def check_search(payload: SearchCheckRequest):
         "allow": False,
         "label": result["label"],
         "suggestion": suggestion,
-        "message": "Not for study time." + exam_text,
+        "message": (
+            "The AI is not reachable, so simple rules were used."
+            if result.get("source") == "keyword"
+            else "Not for study time."
+        ) + exam_text,
     }
 
-
 @app.post("/check/batch")
-async def check_batch(payload: BatchCheckRequest):
+def check_batch(payload: BatchCheckRequest):
     session = active_session()
     if session is None:
         raise HTTPException(status_code=409, detail="No active study session")
@@ -394,87 +390,8 @@ async def check_batch(payload: BatchCheckRequest):
     if not payload.items:
         return {"items": []}
 
-    try:
-        judge.gemini(
-            "video",
-            payload.items[0].title,
-            payload.items[0].channel,
-            "",
-            courses,
-            session["goal"],
-        )
-        gemini_available = True
-    except SafetyBlock:
-        gemini_available = True
-        safety_block = True
-    except Exception:
-        gemini_available = False
-        safety_block = False
-
-    batch_probs = None
-    if not gemini_available:
-        batch_probs = classify_batch_with_groq(
-            [
-                {
-                    "title": item.title,
-                    "channel": item.channel,
-                    "is_short": item.is_short,
-                }
-                for item in payload.items
-            ],
-            courses,
-        )
-
-    output = []
-    for index, item in enumerate(payload.items):
-        if item.is_short:
-            allow = False
-            if level < 3 and gemini_available and not ("safety_block" in locals() and safety_block):
-                result = judge.classify(
-                    kind="video",
-                    key=item.video_id,
-                    title=item.title,
-                    channel=item.channel,
-                    description="",
-                    goal=session["goal"],
-                    courses=courses,
-                    level=level,
-                    session_id=session["id"],
-                )
-                allow = result["allow"]
-            elif not gemini_available and batch_probs:
-                probabilities = batch_probs[index]
-                allow, _ = __import__("app.judge.graph", fromlist=["apply_allow_rule"]).apply_allow_rule(
-                    "video", level, probabilities
-                )
-            if allow:
-                with connect() as connection:
-                    connection.execute(
-                        "INSERT OR IGNORE INTO approved(session_id, video_id, is_short) "
-                        "VALUES (?, ?, 1)",
-                        (session["id"], item.video_id),
-                    )
-            output.append({"video_id": item.video_id, "allow": allow})
-            continue
-        if not gemini_available:
-            if batch_probs:
-                probabilities = batch_probs[index]
-                allow, _ = __import__("app.judge.graph", fromlist=["apply_allow_rule"]).apply_allow_rule(
-                    "video", level, probabilities
-                )
-                output.append({"video_id": item.video_id, "allow": allow})
-                continue
-            label = keyword_label(item.title, item.channel, "")
-            probabilities = {label: 1.0}
-            allow, _ = __import__("app.judge.graph", fromlist=["apply_allow_rule"]).apply_allow_rule(
-                "video", level, probabilities
-            )
-            output.append({"video_id": item.video_id, "allow": allow})
-            continue
-        if "safety_block" in locals() and safety_block:
-            output.append({"video_id": item.video_id, "allow": False})
-            continue
-        result = judge.classify(
+    def judge_item(item):
+        return judge.classify(
             kind="video",
             key=item.video_id,
             title=item.title,
@@ -485,9 +402,38 @@ async def check_batch(payload: BatchCheckRequest):
             level=level,
             session_id=session["id"],
         )
-        output.append({"video_id": item.video_id, "allow": result["allow"]})
-    return {"items": output}
 
+    first = judge_item(payload.items[0])
+    results = [first]
+    rest = payload.items[1:]
+    if rest:
+        batch_probs = None
+        if first["source"] in {"groq", "keyword"}:
+            # Gemini is down: one Groq call for the whole list saves quota.
+            batch_probs = classify_batch_with_groq(
+                [{"title": i.title, "channel": i.channel, "is_short": i.is_short} for i in rest],
+                courses,
+            )
+        if batch_probs:
+            for probabilities in batch_probs:
+                allow, _ = apply_allow_rule("video", level, probabilities)
+                results.append({"allow": allow})
+        else:
+            with ThreadPoolExecutor(max_workers=5) as pool:
+                results.extend(pool.map(judge_item, rest))
+
+    output = []
+    for item, result in zip(payload.items, results):
+        allow = bool(result["allow"]) and not (item.is_short and level >= 3)
+        if allow and item.is_short:
+            with connect() as connection:
+                connection.execute(
+                    "INSERT OR IGNORE INTO approved(session_id, video_id, is_short) "
+                    "VALUES (?, ?, 1)",
+                    (session["id"], item.video_id),
+                )
+        output.append({"video_id": item.video_id, "allow": allow})
+    return {"items": output}
 
 @app.post("/usage")
 async def save_usage(payload: UsageRequest):
@@ -518,7 +464,6 @@ async def save_usage(payload: UsageRequest):
             (payload.at, payload.video_id, payload.state),
         )
     return {"saved": True}
-
 
 @app.get("/report")
 async def get_report():
@@ -626,7 +571,6 @@ async def get_report():
         "not_enough_data": not enough_data,
     }
 
-
 @app.get("/review")
 async def get_review():
     if active_session() is not None:
@@ -648,7 +592,6 @@ async def get_review():
         ]
     }
 
-
 @app.post("/review/override")
 async def override_review(payload: OverrideRequest):
     if active_session() is not None:
@@ -659,4 +602,3 @@ async def override_review(payload: OverrideRequest):
             (payload.kind, payload.key, int(time.time())),
         )
     return {"saved": True}
-

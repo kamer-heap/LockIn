@@ -34,3 +34,10 @@ test("batch result list is limited to 20", () => {
   assert.equal(lib.limitItems(items, 20).length, 20);
   assert.equal(lib.limitItems(items, 20)[19], 19);
 });
+
+test("empty search goes home, live and shorts ids are read", () => {
+  assert.equal(lib.routeYoutubeUrl("https://www.youtube.com/results?search_query="), "home");
+  assert.equal(lib.videoIdFromUrl("https://www.youtube.com/live/abcdefghijk"), "abcdefghijk");
+  assert.equal(lib.videoIdFromUrl("https://www.youtube.com/shorts/abcdefghijk"), "abcdefghijk");
+  assert.equal(lib.videoFromHref("/watch?v=abcdefghijk&pp=x", "https://www.youtube.com").isShort, false);
+});

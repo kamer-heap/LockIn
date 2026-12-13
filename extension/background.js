@@ -44,6 +44,7 @@ async function serverRequest(path, options = {}) {
   const token = await getToken();
   const response = await fetch(SERVER + path, {
     ...options,
+    signal: AbortSignal.timeout(60000),
     headers: {
       "Content-Type": "application/json",
       "X-LockIn-Token": token,

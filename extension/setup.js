@@ -1,5 +1,10 @@
 (() => {
   const byId = (id) => document.getElementById(id);
+  function show(text) {
+    const node = byId("message");
+    node.textContent = text;
+    node.dataset.state = /^(Saved|Server is reachable|Session started)$/.test(text) ? "ok" : (text ? "bad" : "");
+  }
 
   function send(message) {
     return new Promise((resolve) => chrome.runtime.sendMessage(message, resolve));
@@ -21,7 +26,7 @@
 
   byId("save").addEventListener("click", async () => {
     if (!byId("consent").checked) {
-      byId("message").textContent = "You must agree before starting a session.";
+      show("You must agree before starting a session.");
       return;
     }
     const token = byId("token").value.trim();
@@ -37,11 +42,11 @@
       measure_mode: byId("measure").checked,
       consent: true
     }});
-    byId("message").textContent = response && response.ok ? "Saved" : "Could not save";
+    show(response && response.ok ? "Saved" : "Could not save: " + ((response && response.error) || "no reply from the extension"));
   });
 
   byId("test").addEventListener("click", async () => {
     const response = await send({type:"lockin_state"});
-    byId("message").textContent = response && response.ok ? "Server is reachable" : "Start the LockIn server";
+    show(response && response.ok ? "Server is reachable" : "Start the LockIn server");
   });
 })();

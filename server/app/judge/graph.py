@@ -1,5 +1,6 @@
 import hashlib
 import json
+import logging
 import sqlite3
 import threading
 import time
@@ -14,7 +15,6 @@ from app.judge.guard import guard_text
 from app.judge.gemini import SafetyBlock, classify_with_gemini
 from app.judge.groq_backup import classify_with_groq
 from app.judge.rules import has_fun_word, keyword_label
-
 
 class JudgeState(TypedDict, total=False):
     kind: str
@@ -33,11 +33,9 @@ class JudgeState(TypedDict, total=False):
     source: str
     session_id: int | None
 
-
 def judge_version(courses: list[str]) -> str:
     seed = "lockin-video-judge-v1|" + "|".join(sorted(courses))
     return hashlib.sha1(seed.encode("utf-8")).hexdigest()[:12]
-
 
 def allowed_labels(kind: str, level: int) -> set[str]:
     if kind == "search":
@@ -45,7 +43,6 @@ def allowed_labels(kind: str, level: int) -> set[str]:
     if level == 1:
         return {"clear", "partial", "study_with_me"}
     return {"clear", "study_with_me"}
-
 
 def apply_allow_rule(kind: str, level: int, probabilities: dict) -> tuple[bool, str]:
     labels = allowed_labels(kind, level)
@@ -55,7 +52,6 @@ def apply_allow_rule(kind: str, level: int, probabilities: dict) -> tuple[bool, 
         return True, chosen
     chosen = max(probabilities, key=lambda label: float(probabilities.get(label, 0.0)))
     return False, chosen
-
 
 class Judge:
     def __init__(
@@ -88,7 +84,7 @@ class Judge:
         courses = courses or []
         version = judge_version(courses)
         with self.lock_guard:
-            lock = self.locks.setdefault(str(session_id or "none"), threading.Lock())
+            lock = self.locks.setdefault(f"{kind}:{key}", threading.Lock())
         with lock:
             return self._classify_locked(
                 kind, key, title, channel, description, goal, courses, level, version
@@ -165,14 +161,18 @@ class Judge:
         except SafetyBlock:
             probabilities = {"not_study": 1.0}
             source = "safety"
-        except Exception:
+        except Exception as error:
+            logging.warning("Gemini failed: %s", error)
             try:
                 probabilities = self.groq(
                     kind, title, channel, description, courses, goal
                 )
                 source = "groq"
-            except Exception:
+            except Exception as groq_error:
+                logging.warning("Groq failed: %s: %s", type(groq_error).__name__, str(groq_error)[:200])
                 label = keyword_label(title, channel, description)
+                if kind == "search" and label == "clear":
+                    label = "study"
                 probabilities = {label: 1.0}
                 source = "keyword"
 
@@ -201,7 +201,6 @@ class Judge:
             "source": source,
             "message": "Allowed." if allow else "Not for study time.",
         }
-
 
 def build_judge_graph(judge: Judge, checkpointer: SqliteSaver | None = None):
     graph = StateGraph(JudgeState)

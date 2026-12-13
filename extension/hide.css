@@ -3,31 +3,38 @@
   display: none !important;
 }
 
-ytd-rich-grid-renderer,
-#secondary,
-#related,
-ytd-comments,
-#chat,
-.ytp-ce-element,
-.ytp-endscreen-content,
-.ytp-cards-button,
-.ytp-next-button,
-.ytp-autonav-toggle-button,
-ytd-reel-shelf-renderer,
-ytm-shorts-lockup-view-model {
+html.lockin-study :is(ytd-rich-grid-renderer, #secondary, #related, ytd-comments, #chat,
+  .ytp-ce-element, .ytp-endscreen-content, .ytp-cards-button, .ytp-next-button,
+  .ytp-autonav-toggle-button, ytd-guide-renderer, ytd-mini-guide-renderer, #guide-button,
+  ytd-search-header-renderer, ytd-miniplayer, ytd-notification-topbar-button-renderer) {
   visibility: hidden !important;
 }
 
-.lockin-study ytd-video-renderer,
-.lockin-study ytd-compact-video-renderer,
-.lockin-study yt-lockup-view-model,
-.lockin-study ytm-shorts-lockup-view-model {
+html.lockin-study :is(ytd-video-renderer, ytd-compact-video-renderer, yt-lockup-view-model,
+  ytm-shorts-lockup-view-model, ytd-channel-renderer, ytd-playlist-renderer,
+  ytd-radio-renderer, ytd-ad-slot-renderer),
+html.lockin-study ytd-search :is(ytd-shelf-renderer, ytd-reel-shelf-renderer,
+  grid-shelf-view-model):not(:has([data-lockin="ok"])) {
   display: none !important;
 }
 
-.lockin-study [data-lockin="ok"] {
+html.lockin-study [data-lockin="ok"] {
   display: block !important;
   visibility: visible !important;
+}
+
+#lockin-notice {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2147483646;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: #fff;
+  color: #111;
+  font: 15px system-ui, sans-serif;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
 }
 
 #lockin-cover {
@@ -36,58 +43,144 @@ ytm-shorts-lockup-view-model {
   z-index: 2147483647;
   display: grid;
   place-items: center;
-  background: rgba(10, 10, 10, 0.94);
-  color: #fff;
-  font-family: system-ui, sans-serif;
+  background: linear-gradient(135deg, rgba(11, 31, 59, 0.97), rgba(30, 58, 95, 0.97));
+  color: #E5E7EB;
+  font-family: Poppins, Inter, system-ui, sans-serif;
 }
 
 #lockin-home-screen {
   position: fixed;
   inset: 0;
   z-index: 2147483647;
-  display: grid;
-  place-items: start center;
-  padding-top: 20vh;
+  overflow: auto;
   box-sizing: border-box;
-  background: Canvas;
-  color: CanvasText;
-  font-family: system-ui, sans-serif;
+  padding: 24px 32px;
+  background: linear-gradient(135deg, #0B1F3B, #1E3A5F);
+  color: #fff;
+  font-family: Poppins, Inter, system-ui, sans-serif;
 }
 
-#lockin-home-screen form {
+#lockin-home-screen .lockin-doodle { position: absolute; color: #94A3B8; opacity: 0.18; pointer-events: none; }
+#lockin-home-screen .d1 { width: 120px; left: 4%; bottom: 8%; }
+#lockin-home-screen .d2 { width: 160px; right: 5%; top: 18%; }
+
+#lockin-home-screen .lockin-top {
   display: flex;
-  width: min(560px, calc(100vw - 32px));
-  gap: 8px;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
-#lockin-home-screen input {
+#lockin-home-screen .lockin-brand { display: flex; align-items: center; gap: 10px; font-size: 24px; font-weight: 700; }
+#lockin-home-screen .lockin-brand svg { width: 44px; }
+#lockin-home-screen b { color: #FF0000; font-weight: 700; }
+
+#lockin-home-screen .lockin-chip-time {
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.06);
+  font-size: 14px;
+  color: #E5E7EB;
+}
+
+#lockin-home-screen .lockin-hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 6vh auto 0;
+  max-width: 900px;
+  text-align: center;
+}
+
+#lockin-home-screen .lockin-logo-big svg { width: 120px; }
+#lockin-home-screen h1 { margin: 8px 0 0; font-size: clamp(36px, 6vw, 64px); font-weight: 700; }
+#lockin-home-screen .lockin-tagline { margin: 4px 0 28px; font-size: 20px; color: #94A3B8; }
+
+#lockin-home-screen .lockin-search {
+  display: flex;
+  width: 100%;
+  max-width: 760px;
+  background: #1E3A5F;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  padding: 4px;
+  box-sizing: border-box;
+}
+
+#lockin-home-screen .lockin-search input {
   flex: 1;
   min-width: 0;
-  padding: 12px;
-  font: inherit;
+  padding: 14px 20px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #fff;
+  font: 16px Poppins, Inter, system-ui, sans-serif;
 }
 
-#lockin-home-screen button {
-  padding: 12px 16px;
-  font: inherit;
+#lockin-home-screen .lockin-search input::placeholder { color: #94A3B8; }
+
+#lockin-home-screen .lockin-search button {
+  padding: 12px 32px;
+  border: 0;
+  border-radius: 999px;
+  background: #B91C1C;
+  color: #fff;
+  font: 600 17px Poppins, Inter, system-ui, sans-serif;
+  cursor: pointer;
+}
+
+#lockin-home-screen .lockin-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 28px; }
+
+#lockin-home-screen .lockin-quick {
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #E5E7EB;
+  font: 15px Poppins, Inter, system-ui, sans-serif;
+  cursor: pointer;
+}
+
+#lockin-home-screen .lockin-quick:hover { background: rgba(245, 158, 11, 0.18); border-color: #F59E0B; }
+#lockin-home-screen .lockin-note { margin-top: 36px; color: #94A3B8; font-size: 15px; }
+
+@media (max-width: 600px) {
+  #lockin-home-screen { padding: 16px; }
+  #lockin-home-screen .lockin-search button { padding: 12px 20px; }
 }
 
 .lockin-panel {
   max-width: 520px;
   margin: 20px;
-  padding: 24px;
-  border-radius: 12px;
-  background: #171717;
-  border: 1px solid #444;
+  padding: 32px;
+  border-radius: 16px;
+  background: #1E3A5F;
+  border: 1px solid rgba(255, 255, 255, 0.1);
   text-align: center;
 }
 
+.lockin-panel svg { width: 72px; }
+.lockin-panel h1 { margin: 8px 0; font-size: 32px; font-weight: 700; }
+.lockin-panel p { margin: 0 0 20px; font-size: 16px; color: #E5E7EB; }
+
 .lockin-panel button {
-  padding: 10px 16px;
-  border: 0;
-  border-radius: 8px;
+  margin: 4px;
+  min-height: 44px;
+  padding: 10px 24px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 999px;
+  background: #B91C1C;
+  color: #fff;
+  font: 600 16px Poppins, Inter, system-ui, sans-serif;
   cursor: pointer;
 }
+
+.lockin-panel button.ghost { background: rgba(255, 255, 255, 0.06); color: #E5E7EB; }
+.lockin-panel button:focus-visible { outline: 3px solid #F59E0B; outline-offset: 3px; }
 
 #lockin-break {
   position: fixed;
