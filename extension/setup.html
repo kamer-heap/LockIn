@@ -6,28 +6,27 @@
   <title>LockIn Setup</title>
   <link rel="stylesheet" href="ui.css">
 </head>
-<body>
-  <main class="page setup-layout">
-    <aside class="side">
-      <button id="back" type="button" class="ghost back">← Back</button>
-      <svg viewBox="0 0 64 58" aria-hidden="true"><rect x="2" y="16" width="60" height="40" rx="12" fill="#FF0000"/><path d="M26 27l16 9-16 9z" fill="#fff"/><path d="M10 12l22-9 22 9-22 9z" fill="#fff"/><path d="M18 17v7c0 3 6 5 14 5s14-2 14-5v-7l-14 6z" fill="#dfe6f0"/></svg>
-      <div class="brand"><span>YouTube <b>Study</b></span></div>
-      <p>Configure your study settings</p>
-    </aside>
-    <section class="form">
-      <h1>Setup</h1>
-      <label>Server token <input id="token" type="password" autocomplete="off"></label>
-      <label>Courses (one per line) <textarea id="courses" placeholder="Database Systems"></textarea></label>
-      <label>Exams (one per line, format: Database quiz|2026-12-15) <textarea id="exams" placeholder="Database quiz|2026-12-15"></textarea></label>
-      <label class="check"><input id="measure" type="checkbox"> Measure mode</label>
-      <p class="note"><strong>Data note:</strong> Title, channel, short description, search words, goal, and course names are sent to Google, Groq, and, if tracing is on, LangSmith. Free tiers may use data to improve their products.</p>
-      <label class="check"><input id="consent" type="checkbox"> I agree</label>
-      <div class="actions">
-        <button id="save" type="button">Save</button>
-        <button id="test" type="button" class="ghost">Test server</button>
-      </div>
-      <p id="message" role="status"></p>
-    </section>
+<body class="desk">
+  <header class="topbar"><div class="brand"><svg viewBox="0 0 64 58" aria-hidden="true"><rect x="2" y="16" width="60" height="40" rx="12" fill="#FF0000"/><path d="M26 27l16 9-16 9z" fill="#fff"/><path d="M10 12l22-9 22 9-22 9z" fill="#fff"/><path d="M18 17v7c0 3 6 5 14 5s14-2 14-5v-7l-14 6z" fill="#dfe6f0"/></svg><span>YouTube Study</span></div></header>
+  <main class="page">
+    <div class="heading"><button id="back" type="button" class="ghost">← Back</button><h1>Setup</h1></div>
+    <div class="cols">
+      <section class="card form">
+        <label>Server token <input id="token" type="password" autocomplete="off"></label>
+        <label>Courses (one per line) <textarea id="courses" placeholder="Database Systems"></textarea></label>
+        <label>Exams (one per line, format: Database quiz|2026-12-15) <textarea id="exams" placeholder="Database quiz|2026-12-15"></textarea></label>
+        <label class="check"><input id="measure" type="checkbox"> Measure mode</label>
+      </section>
+      <section class="card form">
+        <p class="note"><strong>Data note:</strong> Title, channel, short description, search words, goal, and course names are sent to Google, Groq, and, if tracing is on, LangSmith. Free tiers may use data to improve their products.</p>
+        <label class="check"><input id="consent" type="checkbox"> I agree</label>
+        <div class="actions">
+          <button id="save" type="button">Save</button>
+          <button id="test" type="button" class="ghost">Test server</button>
+        </div>
+        <p id="message" role="status"></p>
+      </section>
+    </div>
   </main>
   <script src="back.js"></script>
   <script src="setup.js"></script>

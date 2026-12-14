@@ -23,176 +23,105 @@ html.lockin-study [data-lockin="ok"] {
   visibility: visible !important;
 }
 
+#lockin-notice, #lockin-cover, #lockin-home-screen, #lockin-break {
+  --primary: #CC0000; --bg: #0F0F0F; --surface: #181818; --raised: #272727; --text: #F1F1F1;
+  --muted: #AAAAAA; --divider: #3F3F3F; --outline: #767676;
+  --bg-image: url("chrome-extension://__MSG_@@extension_id__/images/bg-dark.webp");
+  font-family: Roboto, Arial, sans-serif;
+  color: var(--text);
+}
+@media (prefers-color-scheme: light) {
+  #lockin-notice, #lockin-cover, #lockin-home-screen, #lockin-break {
+    --bg: #FFFFFF; --surface: #F2F2F2; --raised: #E5E5E5; --text: #0F0F0F; --muted: #606060; --divider: #D0D0D0;
+    --bg-image: url("chrome-extension://__MSG_@@extension_id__/images/bg-light.webp");
+  }
+}
+
 #lockin-notice {
-  position: fixed;
-  bottom: 24px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 2147483646;
-  padding: 10px 16px;
-  border-radius: 8px;
-  background: #fff;
-  color: #111;
-  font: 15px system-ui, sans-serif;
+  position: fixed; top: 120px; left: 50%; transform: translateX(-50%); z-index: 2147483646;
+  padding: 16px 24px; border-radius: 12px; background: var(--raised); font-size: 16px;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
 }
-
-#lockin-cover {
-  position: fixed;
-  inset: 0;
-  z-index: 2147483647;
-  display: grid;
-  place-items: center;
-  background: linear-gradient(135deg, rgba(11, 31, 59, 0.97), rgba(30, 58, 95, 0.97));
-  color: #E5E7EB;
-  font-family: Poppins, Inter, system-ui, sans-serif;
-}
-
-#lockin-home-screen {
-  position: fixed;
-  inset: 0;
-  z-index: 2147483647;
-  overflow: auto;
-  box-sizing: border-box;
-  padding: 24px 32px;
-  background: linear-gradient(135deg, #0B1F3B, #1E3A5F);
-  color: #fff;
-  font-family: Poppins, Inter, system-ui, sans-serif;
-}
-
-#lockin-home-screen .lockin-doodle { position: absolute; color: #94A3B8; opacity: 0.18; pointer-events: none; }
-#lockin-home-screen .d1 { width: 120px; left: 4%; bottom: 8%; }
-#lockin-home-screen .d2 { width: 160px; right: 5%; top: 18%; }
-
-#lockin-home-screen .lockin-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-#lockin-home-screen .lockin-brand { display: flex; align-items: center; gap: 10px; font-size: 24px; font-weight: 700; }
-#lockin-home-screen .lockin-brand svg { width: 44px; }
-#lockin-home-screen b { color: #FF0000; font-weight: 700; }
-
-#lockin-home-screen .lockin-chip-time {
-  padding: 10px 18px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  background: rgba(255, 255, 255, 0.06);
-  font-size: 14px;
-  color: #E5E7EB;
-}
-
-#lockin-home-screen .lockin-hero {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  margin: 6vh auto 0;
-  max-width: 900px;
-  text-align: center;
-}
-
-#lockin-home-screen .lockin-logo-big svg { width: 120px; }
-#lockin-home-screen h1 { margin: 8px 0 0; font-size: clamp(36px, 6vw, 64px); font-weight: 700; }
-#lockin-home-screen .lockin-tagline { margin: 4px 0 28px; font-size: 20px; color: #94A3B8; }
-
-#lockin-home-screen .lockin-search {
-  display: flex;
-  width: 100%;
-  max-width: 760px;
-  background: #1E3A5F;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 999px;
-  padding: 4px;
-  box-sizing: border-box;
-}
-
-#lockin-home-screen .lockin-search input {
-  flex: 1;
-  min-width: 0;
-  padding: 14px 20px;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: #fff;
-  font: 16px Poppins, Inter, system-ui, sans-serif;
-}
-
-#lockin-home-screen .lockin-search input::placeholder { color: #94A3B8; }
-
-#lockin-home-screen .lockin-search button {
-  padding: 12px 32px;
-  border: 0;
-  border-radius: 999px;
-  background: #B91C1C;
-  color: #fff;
-  font: 600 17px Poppins, Inter, system-ui, sans-serif;
-  cursor: pointer;
-}
-
-#lockin-home-screen .lockin-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 28px; }
-
-#lockin-home-screen .lockin-quick {
-  padding: 8px 16px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  color: #E5E7EB;
-  font: 15px Poppins, Inter, system-ui, sans-serif;
-  cursor: pointer;
-}
-
-#lockin-home-screen .lockin-quick:hover { background: rgba(245, 158, 11, 0.18); border-color: #F59E0B; }
-#lockin-home-screen .lockin-note { margin-top: 36px; color: #94A3B8; font-size: 15px; }
-
-@media (max-width: 600px) {
-  #lockin-home-screen { padding: 16px; }
-  #lockin-home-screen .lockin-search button { padding: 12px 20px; }
-}
-
-.lockin-panel {
-  max-width: 520px;
-  margin: 20px;
-  padding: 32px;
-  border-radius: 16px;
-  background: #1E3A5F;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  text-align: center;
-}
-
-.lockin-panel svg { width: 72px; }
-.lockin-panel h1 { margin: 8px 0; font-size: 32px; font-weight: 700; }
-.lockin-panel p { margin: 0 0 20px; font-size: 16px; color: #E5E7EB; }
-
-.lockin-panel button {
-  margin: 4px;
-  min-height: 44px;
-  padding: 10px 24px;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 999px;
-  background: #B91C1C;
-  color: #fff;
-  font: 600 16px Poppins, Inter, system-ui, sans-serif;
-  cursor: pointer;
-}
-
-.lockin-panel button.ghost { background: rgba(255, 255, 255, 0.06); color: #E5E7EB; }
-.lockin-panel button:focus-visible { outline: 3px solid #F59E0B; outline-offset: 3px; }
 
 #lockin-break {
-  position: fixed;
-  top: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 2147483646;
-  padding: 8px 14px;
-  border-radius: 999px;
-  background: #fff;
-  color: #111;
-  font-family: system-ui, sans-serif;
-  font-weight: 700;
+  position: fixed; top: 76px; left: 50%; transform: translateX(-50%); z-index: 2147483646;
+  padding: 12px 24px; border-radius: 999px; background: var(--raised); font-size: 16px; font-weight: 500;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
 }
+
+#lockin-cover, #lockin-home-screen {
+  position: fixed; inset: 0; z-index: 2147483647; overflow: auto;
+  background: var(--bg) var(--bg-image) center / cover no-repeat;
+}
+
+#lockin-cover { display: grid; place-items: center; }
+
+.lockin-panel {
+  width: min(640px, calc(100vw - 32px)); padding: 32px 24px; border-radius: 12px; text-align: center;
+  background: var(--surface); border: 1px solid var(--divider);
+}
+.lockin-panel svg { width: 56px; }
+.lockin-panel h1 { margin: 8px 0; font-size: 32px; font-weight: 700; color: var(--text); }
+.lockin-panel p { margin: 0 0 16px; font-size: 16px; color: var(--muted); }
+.lockin-panel p.lockin-try { margin: 24px 0 8px; }
+.lockin-suggestion {
+  display: table; margin: 0 auto 24px; padding: 12px 24px; border-radius: 999px;
+  background: var(--raised); color: var(--text); font-size: 16px;
+}
+.lockin-panel button {
+  margin: 4px; min-height: 44px; padding: 0 24px; border: 0; border-radius: 999px;
+  background: var(--primary); color: #fff; font: 500 16px Roboto, Arial, sans-serif; cursor: pointer;
+}
+.lockin-panel button.ghost { background: var(--raised); color: var(--text); }
+.lockin-panel button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
+#lockin-home-screen { display: flex; flex-direction: column; }
+#lockin-home-screen .lockin-top {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: none;
+  height: 64px; padding: 0 32px; border-bottom: 1px solid var(--divider);
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+}
+#lockin-home-screen .lockin-brand { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 500; }
+#lockin-home-screen .lockin-brand svg { width: 40px; flex: none; }
+#lockin-home-screen .lockin-brand.center { font-size: 28px; font-weight: 700; }
+#lockin-home-screen .lockin-chip-time {
+  padding: 10px 18px; border-radius: 999px; background: var(--raised); font-size: 14px;
+}
+#lockin-home-screen .lockin-hero {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 24px 24px 64px; text-align: center;
+}
+#lockin-home-screen .lockin-tagline { margin: 8px 0 28px; font-size: 24px; color: var(--muted); }
+#lockin-home-screen .lockin-search {
+  display: flex; align-items: center; gap: 8px; width: min(800px, 100%); padding: 4px 4px 4px 20px;
+  background: var(--surface); border: 1px solid var(--outline); border-radius: 999px; box-sizing: border-box;
+}
+#lockin-home-screen .lockin-search svg { width: 22px; flex: none; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; }
+#lockin-home-screen .lockin-search input {
+  flex: 1; min-width: 0; height: 48px; padding: 0 4px; border: 0; outline: 0; background: transparent;
+  color: var(--text); font: 400 18px Roboto, Arial, sans-serif;
+}
+#lockin-home-screen .lockin-search input::placeholder { color: var(--muted); }
+#lockin-home-screen .lockin-search button {
+  min-height: 48px; padding: 0 28px; border: 0; border-radius: 999px; background: var(--primary);
+  color: #fff; font: 500 17px Roboto, Arial, sans-serif; cursor: pointer;
+}
+#lockin-home-screen .lockin-chips {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 24px; max-width: 800px;
+}
+#lockin-home-screen .lockin-quick {
+  min-height: 44px; padding: 0 24px; border: 0; border-radius: 999px; background: var(--raised);
+  color: var(--text); font: 400 16px Roboto, Arial, sans-serif; cursor: pointer;
+}
+#lockin-home-screen .lockin-quick:hover { filter: brightness(1.15); }
+#lockin-home-screen button:focus-visible, #lockin-home-screen input:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+#lockin-home-screen .lockin-note { display: flex; align-items: center; gap: 8px; margin: 32px 0 0; color: var(--muted); font-size: 16px; }
+#lockin-home-screen .lockin-note svg { width: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+@media (max-width: 600px) {
+  #lockin-home-screen .lockin-top { padding: 0 16px; }
+  #lockin-home-screen .lockin-search button { padding: 0 18px; }
+}
+
+#lockin-home-screen .lockin-search input:focus-visible { outline: 0; }
+#lockin-home-screen .lockin-search:focus-within { outline: 2px solid currentColor; outline-offset: 2px; }

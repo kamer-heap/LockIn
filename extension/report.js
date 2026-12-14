@@ -31,10 +31,13 @@
   }
 
   function drawDaily(parent, days) {
-    if (!days.length) return;
+    parent.appendChild(el("h2", "", "YouTube minutes per day"));
+    if (!days.length) {
+      addText(parent, "p", "Not enough data");
+      return;
+    }
     const recent = days.slice(-14);
     const top = Math.max(1, ...recent.map((d) => d.measure + d.session + d.break));
-    parent.appendChild(el("h3", "", "YouTube minutes per day"));
     const chart = el("div", "chart");
     recent.forEach((d) => {
       const col = el("div", "col");
@@ -95,7 +98,7 @@
         addText(beforeAfter, "p", "Before: about " + ba.before_off_study_per_day + " min/day of that was off-study. After: blocked videos and searches stay out of your sessions.");
       }
     }
-    drawDaily(beforeAfter, report.daily || []);
+    drawDaily(document.getElementById("daily"), report.daily || []);
 
     addText(sessions, "h2", "Sessions");
     if (!report.sessions.length) {

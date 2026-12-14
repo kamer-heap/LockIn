@@ -6,15 +6,19 @@
   <title>LockIn Report</title>
   <link rel="stylesheet" href="ui.css">
 </head>
-<body>
+<body class="desk">
+  <header class="topbar"><div class="brand"><svg viewBox="0 0 64 58" aria-hidden="true"><rect x="2" y="16" width="60" height="40" rx="12" fill="#FF0000"/><path d="M26 27l16 9-16 9z" fill="#fff"/><path d="M10 12l22-9 22 9-22 9z" fill="#fff"/><path d="M18 17v7c0 3 6 5 14 5s14-2 14-5v-7l-14 6z" fill="#dfe6f0"/></svg><span>YouTube Study</span></div></header>
   <main class="page">
-    <button id="back" type="button" class="ghost back">← Back</button>
-    <header class="brand"><svg viewBox="0 0 64 58" aria-hidden="true"><rect x="2" y="16" width="60" height="40" rx="12" fill="#FF0000"/><path d="M26 27l16 9-16 9z" fill="#fff"/><path d="M10 12l22-9 22 9-22 9z" fill="#fff"/><path d="M18 17v7c0 3 6 5 14 5s14-2 14-5v-7l-14 6z" fill="#dfe6f0"/></svg><span>YouTube <b>Study</b></span></header>
-    <h1>Report</h1>
-    <section id="numbers" class="stats"></section>
-    <section id="before-after" class="card panel"></section>
-    <section id="sessions" class="card panel"></section>
-    <section id="review" class="card panel"></section>
+    <div class="heading"><button id="back" type="button" class="ghost">← Back</button><h1>Report</h1></div>
+    <section id="numbers" class="metrics"></section>
+    <div class="charts">
+      <section id="before-after" class="card panel"></section>
+      <section id="daily" class="card panel"></section>
+    </div>
+    <div class="lists">
+      <section id="sessions" class="card panel"></section>
+      <section id="review" class="card panel"></section>
+    </div>
   </main>
   <script src="back.js"></script>
   <script src="report.js"></script>

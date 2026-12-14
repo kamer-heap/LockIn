@@ -92,7 +92,7 @@
     location.assign(location.origin + "/results?search_query=" + encodeURIComponent(query));
   }
 
-  function showCover(title, detail, buttons) {
+  function showCover(title, detail, buttons, suggestion) {
     clearCover();
     clearSearchHome();
     cover = document.createElement("div");
@@ -105,6 +105,15 @@
     const reason = document.createElement("p");
     reason.textContent = detail;
     panel.append(heading, reason);
+    if (suggestion) {
+      const label = document.createElement("p");
+      label.className = "lockin-try";
+      label.textContent = "Try a focused search:";
+      const pill = document.createElement("div");
+      pill.className = "lockin-suggestion";
+      pill.textContent = suggestion;
+      panel.append(label, pill);
+    }
     for (const [label, action] of buttons || []) {
       const button = document.createElement("button");
       button.type = "button";
@@ -123,10 +132,9 @@
   }
 
   const LOGO = '<svg viewBox="0 0 64 58" aria-hidden="true"><rect x="2" y="16" width="60" height="40" rx="12" fill="#FF0000"/><path d="M26 27l16 9-16 9z" fill="#fff"/><path d="M10 12l22-9 22 9-22 9z" fill="#fff"/><path d="M18 17v7c0 3 6 5 14 5s14-2 14-5v-7l-14 6z" fill="#dfe6f0"/></svg>';
-  const DOODLES = '<svg class="lockin-doodle d1" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="40" cy="40" rx="34" ry="12"/><ellipse cx="40" cy="40" rx="34" ry="12" transform="rotate(60 40 40)"/><ellipse cx="40" cy="40" rx="34" ry="12" transform="rotate(120 40 40)"/><circle cx="40" cy="40" r="4"/></svg>' +
-    '<svg class="lockin-doodle d2" viewBox="0 0 90 70" fill="none" stroke="currentColor" stroke-width="2"><path d="M45 12C32 4 14 6 4 12v50c10-6 28-8 41 0 13-8 31-6 41 0V12C76 6 58 4 45 12zM45 12v50"/></svg>';
-  const CHIPS = [["\u{1F4BB}", "Data structures"], ["\u{1F9EE}", "Calculus"], ["\u{1F40D}", "Python tutorial"],
-    ["\u{1F4C4}", "Past paper solved"], ["\u{1F310}", "Computer Networks"]];
+  const SEARCH_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>';
+  const LOCK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>';
+  const CHIPS = ["Data structures", "Calculus", "Python tutorial", "Past paper solved", "Computer Networks"];
   let homeChip = null;
 
   function updateHomeChip() {
@@ -145,30 +153,29 @@
     return node;
   }
 
+  function brand() {
+    const node = el("div", "lockin-brand");
+    node.insertAdjacentHTML("beforeend", LOGO); // static markup, no page text
+    node.appendChild(el("span", "", "YouTube Study"));
+    return node;
+  }
+
   function showSearchHome() {
     clearCover();
     if (searchHome) return;
     searchHome = el("main");
     searchHome.id = "lockin-home-screen";
-    searchHome.insertAdjacentHTML("beforeend", DOODLES); // static markup, no page text
 
     const top = el("header", "lockin-top");
-    const brand = el("div", "lockin-brand");
-    brand.insertAdjacentHTML("beforeend", LOGO);
-    const name = el("span", "", "YouTube ");
-    name.appendChild(el("b", "", "Study"));
-    brand.appendChild(name);
     homeChip = el("div", "lockin-chip-time");
-    top.append(brand, homeChip);
+    top.append(brand(), homeChip);
 
     const hero = el("div", "lockin-hero");
-    const big = el("div", "lockin-logo-big");
-    big.insertAdjacentHTML("beforeend", LOGO);
-    const title = el("h1", "", "YouTube ");
-    title.appendChild(el("b", "", "Study"));
-    hero.append(big, title, el("p", "lockin-tagline", "Focus \u2022 Learn \u2022 Grow"));
+    const center = brand();
+    center.classList.add("center");
 
     const form = el("form", "lockin-search");
+    form.insertAdjacentHTML("beforeend", SEARCH_ICON);
     const input = el("input");
     input.type = "search";
     input.placeholder = "Search for something to study";
@@ -183,15 +190,17 @@
     });
 
     const chips = el("div", "lockin-chips");
-    for (const [icon, label] of CHIPS) {
-      const chip = el("button", "lockin-quick");
+    for (const label of CHIPS) {
+      const chip = el("button", "lockin-quick", label);
       chip.type = "button";
-      chip.append(el("span", "", icon), document.createTextNode(" " + label));
       chip.addEventListener("click", () => goSearch(label));
       chips.appendChild(chip);
     }
-    const note = el("p", "lockin-note", "\u{1F512} Distractions are hidden. Only study results will show.");
-    hero.append(form, chips, note);
+    const note = el("p", "lockin-note");
+    note.insertAdjacentHTML("beforeend", LOCK_ICON);
+    note.appendChild(document.createTextNode(" Distractions are hidden. Only study results will show."));
+
+    hero.append(center, el("p", "lockin-tagline", "Focus - Learn - Grow"), form, chips, note);
     searchHome.append(top, hero);
     mount(searchHome);
     updateHomeChip();
@@ -369,10 +378,10 @@
       const answer = reply.result;
       if (!answer.allow) {
         const suggestion = answer.suggestion || "study lecture";
-        showCover("Not for study time", (answer.message || "") + " Try: " + suggestion, [
+        showCover("Not for study time", (answer.message || ""), [
           ["Try suggested search", () => goSearch(suggestion)],
           ["Back to search", goHome]
-        ]);
+        ], suggestion);
         return;
       }
       clearCover();

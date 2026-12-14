@@ -3,7 +3,12 @@
   "name": "LockIn",
   "description": "A local study lock for YouTube.",
   "version": "1.0.0",
-  "permissions": ["storage", "alarms", "idle", "tabs"],
+  "permissions": [
+    "storage",
+    "alarms",
+    "idle",
+    "tabs"
+  ],
   "host_permissions": [
     "https://www.youtube.com/*",
     "https://youtube.com/*",
@@ -19,11 +24,33 @@
   },
   "content_scripts": [
     {
-      "matches": ["https://www.youtube.com/*", "https://youtube.com/*", "https://m.youtube.com/*"],
-      "js": ["selectors.js", "lib.js", "content.js"],
-      "css": ["hide.css"],
+      "matches": [
+        "https://www.youtube.com/*",
+        "https://youtube.com/*",
+        "https://m.youtube.com/*"
+      ],
+      "js": [
+        "selectors.js",
+        "lib.js",
+        "content.js"
+      ],
+      "css": [
+        "hide.css"
+      ],
       "run_at": "document_start"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "images/bg-dark.webp",
+        "images/bg-light.webp"
+      ],
+      "matches": [
+        "https://www.youtube.com/*",
+        "https://youtube.com/*",
+        "https://m.youtube.com/*"
+      ]
     }
   ]
 }
-
