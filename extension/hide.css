@@ -125,3 +125,10 @@ html.lockin-study [data-lockin="ok"] {
 
 #lockin-home-screen .lockin-search input:focus-visible { outline: 0; }
 #lockin-home-screen .lockin-search:focus-within { outline: 2px solid currentColor; outline-offset: 2px; }
+
+#lockin-home-screen .lockin-chip-time { display: flex; align-items: center; gap: 10px; padding: 8px 18px 8px 10px; }
+#lockin-home-screen .lockin-chip-time strong { font-size: 22px; font-weight: 700; color: #FF4444; font-variant-numeric: tabular-nums; }
+#lockin-home-screen .lockin-ring { width: 26px; height: 26px; border-radius: 50%; background: conic-gradient(#FF4444 var(--p), var(--divider) 0); -webkit-mask: radial-gradient(circle, transparent 8px, #000 9px); mask: radial-gradient(circle, transparent 8px, #000 9px); }
+@media (prefers-color-scheme: light) {
+  #lockin-home-screen .lockin-chip-time strong { color: #CC0000; }
+}

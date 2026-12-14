@@ -139,11 +139,20 @@
 
   function updateHomeChip() {
     if (!homeChip || !state || !state.session) return;
+    if (!homeChip.firstChild) {
+      homeChip.append(el("span", "lockin-ring"), el("strong"), el("span"));
+    }
+    const [ring, time, info] = homeChip.children;
+    const left = Math.max(0, Math.ceil(state.end_at - Date.now() / 1000));
+    const total = Math.max(1, state.end_at - state.session.start_at);
+    const h = Math.floor(left / 3600);
+    const m = Math.floor(left / 60) % 60;
+    const s = String(left % 60).padStart(2, "0");
     const end = new Date(state.end_at * 1000)
       .toLocaleTimeString([], {hour: "numeric", minute: "2-digit"});
-    const left = Math.max(0, Math.ceil((state.end_at - Date.now() / 1000) / 60));
-    const text = "Session ends " + end + " \u00B7 " + left + " min left";
-    if (homeChip.textContent !== text) homeChip.textContent = text;
+    ring.style.setProperty("--p", Math.min(100, (left / total) * 100) + "%");
+    time.textContent = h ? h + ":" + String(m).padStart(2, "0") + ":" + s : m + ":" + s;
+    info.textContent = "left \u00B7 ends " + end;
   }
 
   function el(tag, className, text) {
